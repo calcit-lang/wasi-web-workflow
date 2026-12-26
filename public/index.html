@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>wasi-web-workflow · Pure Calcit + Respo + WASI HTTP 0.2 + Unionid</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --panel: #ffffff;
+      --border: #dfe4ee;
+      --text: #162033;
+      --muted: #5b677d;
+      --primary: #2155cd;
+      --primary-hover: #1944a8;
+      --danger: #c92a2a;
+      --ok-bg: #e6fcf5;
+      --ok-fg: #087f5b;
+      --warn-bg: #fff9db;
+      --warn-fg: #b07908;
+      --run-bg: #e7f5ff;
+      --run-fg: #1864ab;
+      --exp-bg: #fff5f5;
+      --exp-fg: #c92a2a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .app-shell {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 24px 16px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .topbar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .row-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0;
+    }
+    .muted {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .pill-ok { background: var(--ok-bg); color: var(--ok-fg); border-color: #b2f2bb; }
+    .pill-offline { background: var(--exp-bg); color: var(--exp-fg); border-color: #ffc9c9; }
+    .pill-role { background: #eef2ff; color: #364fc7; border-color: #dbe4ff; }
+    .pill-pending { background: var(--warn-bg); color: var(--warn-fg); border-color: #ffec99; }
+    .pill-running { background: var(--run-bg); color: var(--run-fg); border-color: #a5d8ff; }
+    .pill-done { background: var(--ok-bg); color: var(--ok-fg); border-color: #b2f2bb; }
+    .pill-expired { background: var(--exp-bg); color: var(--exp-fg); border-color: #ffc9c9; }
+    .banner {
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .banner-err { background: var(--exp-bg); color: var(--exp-fg); border: 1px solid #ffc9c9; }
+    .banner-ok { background: var(--ok-bg); color: var(--ok-fg); border: 1px solid #b2f2bb; }
+    .input {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      background: #fff;
+      color: var(--text);
+      min-width: 220px;
+    }
+    .input:focus { border-color: var(--primary); }
+    .input-grow { flex: 1; min-width: 220px; }
+    .btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover:not(:disabled) { background: #f1f4f9; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-active {
+      background: #eef2ff;
+      border-color: #748ffc;
+      color: #2b44b8;
+    }
+    .btn-danger {
+      color: var(--danger);
+      border-color: #ffc9c9;
+    }
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .task-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #fafbfe;
+    }
+    .task-title {
+      font-weight: 600;
+      font-size: 14.5px;
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+    }
+    .stat-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #fafbfe;
+    }
+    .stat-val {
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .code-mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">Loading pure-Calcit Respo SPA...</div>
+  <script type="module">
+    import { main$bang } from "/assets/wasi.app.web.mjs";
+    main$bang();
+  </script>
+</body>
+</html>
