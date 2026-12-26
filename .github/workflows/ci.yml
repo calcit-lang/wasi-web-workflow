@@ -31,11 +31,23 @@ jobs:
           caps --strict --ci
           caps verify --toolchain
 
-      - name: Verify Snapshot format, 100% static type coverage, unit tests, docs, and WASI HTTP build
+      - name: Verify zero-bundler Respo ESM, Snapshot format, 100% static type coverage, dual-backend unit tests, docs, and WASI HTTP build
         run: |
+          mkdir -p build
+          calcit calcit.cirru --entry web --emit-path build/js-out js
+          for f in build/js-out/*.mjs; do node --check "$f"; done
+          python3 -c '
+          import glob, re
+          files = sorted(glob.glob("build/js-out/*.mjs"))
+          assert len(files) > 0
+          for f in files:
+              for m in re.finditer(r"^\s*(?:import|export)\s+(?:[^\"\x27]*?\s+from\s+)?[\"\x27]([^\"\x27]+)[\"\x27]", open(f).read(), re.M):
+                  assert m.group(1).startswith("./"), (f, m.group(1))
+          '
           calcit calcit.cirru edit format
           git diff --exit-code -- calcit.cirru
-          calcit calcit.cirru --check-only --all-defs --include-tests --deny-migration-warnings --summary-only
+          calcit --entry web calcit.cirru --check-only --all-defs --include-tests --deny-migration-warnings --summary-only
+          calcit calcit.cirru --check-only
           calcit --entry http calcit.cirru --check-only
           COV_JSON="$(calcit calcit.cirru analyze weak-types --only coverage --summary-only --format json)"
           python3 -c '
@@ -43,8 +55,7 @@ jobs:
           levels = json.loads(sys.argv[1])["data"]["summary"]["levels"]
           assert levels["partial"] == 0 and levels["none"] == 0 and levels["full"] > 0, levels
           ' "$COV_JSON"
-          calcit calcit.cirru test --tag pure --require-match
+          calcit calcit.cirru test --backend native,js --tag pure --require-match
           calcit calcit.cirru docs check-md README.md --dep ./ --failures-only
-          mkdir -p build
           calcit calcit.cirru wasi --entry http --world http --output build/app.wasm
           test -s build/app.wasm

@@ -8,7 +8,7 @@ SIBLING_DIR="$(cd "$ROOT_DIR/.." && pwd)"
 mkdir -p "$MODULES_DIR"
 
 all_present() {
-  for mod in calcit.std calcit.web unionid.calcit; do
+  for mod in calcit.std calcit.web unionid.calcit respo.calcit respo-ui.calcit respo-router.calcit js-ffi; do
     if [[ ! -f "$MODULES_DIR/$mod/calcit.cirru" ]]; then
       return 1
     fi
@@ -49,7 +49,7 @@ link_module() {
   return 1
 }
 
-for mod in calcit.std calcit.web unionid.calcit; do
+for mod in calcit.std calcit.web unionid.calcit respo.calcit respo-ui.calcit respo-router.calcit js-ffi; do
   link_module "$mod" || true
   if [[ ! -f "$MODULES_DIR/$mod/calcit.cirru" ]]; then
     echo "error: missing required module '$mod' in $MODULES_DIR/$mod/calcit.cirru" >&2

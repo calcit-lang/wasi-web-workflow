@@ -62,12 +62,13 @@ print(f"{p1} {p2}")
 '
 }
 
-echo "==> [Pre-check] Linking modules, verifying unionid schema/queries, static types, and WASI HTTP build"
-bash "$ROOT_DIR/scripts/link-local-modules.sh"
+echo "==> [Pre-check] Building zero-bundler Respo ESM + WASI HTTP component, verifying unionid schema/queries, 100% static types, and dual-backend pure tests"
+CALCIT_BIN="$CALCIT_BIN" bash "$ROOT_DIR/scripts/build-fullstack.sh"
 "$UNIONID_BIN" project check --dir "$ROOT_DIR/db"
 
 "$CALCIT_BIN" calcit.cirru edit format
-"$CALCIT_BIN" calcit.cirru --check-only --all-defs --include-tests --deny-migration-warnings --summary-only
+"$CALCIT_BIN" --entry web calcit.cirru --check-only --all-defs --include-tests --deny-migration-warnings --summary-only
+"$CALCIT_BIN" calcit.cirru --check-only
 "$CALCIT_BIN" --entry http calcit.cirru --check-only
 
 COV_JSON="$("$CALCIT_BIN" calcit.cirru analyze weak-types --only coverage --summary-only --format json)"
@@ -79,10 +80,7 @@ assert levels["partial"] == 0 and levels["none"] == 0 and levels["full"] > 0, le
 print(f"Verified 100% full static type coverage: {levels}")
 ' "$COV_JSON"
 
-"$CALCIT_BIN" calcit.cirru test --tag pure --require-match
-
-mkdir -p "$ROOT_DIR/build"
-"$CALCIT_BIN" calcit.cirru wasi --entry http --world http --output "$ROOT_DIR/build/app.wasm"
+"$CALCIT_BIN" calcit.cirru test --backend native,js --tag pure --require-match
 
 if command -v wasm-tools >/dev/null 2>&1; then
   wasm-tools validate --features all "$ROOT_DIR/build/app.wasm"
@@ -157,7 +155,67 @@ run_e2e_for_runner() {
     exit 1
   fi
 
-  echo "  [1/9] Verifying GET /health (RFC3339 date component + live unionid readiness)"
+  echo "  [1/10] Verifying GET / (Respo HTML5 shell) + recursive HTTP crawl of /assets/wasi.app.web.mjs & all transitive ESM imports + ETag 304 + node --check"
+  local crawled_dir="$run_dir/crawled_esm"
+  mkdir -p "$crawled_dir"
+  python3 - "$base_url" "$crawled_dir" <<'PY'
+import os, re, subprocess, sys, urllib.error, urllib.request
+
+base_url, out_dir = sys.argv[1], sys.argv[2]
+
+with urllib.request.urlopen(f"{base_url}/") as resp:
+    assert resp.status == 200, resp.status
+    ct = resp.headers.get("Content-Type", "")
+    assert "text/html" in ct.lower(), ct
+    html = resp.read().decode("utf-8")
+    assert '<div id="app">' in html and "/assets/wasi.app.web.mjs" in html, html[:200]
+    root_etag = resp.headers.get("ETag")
+    assert root_etag, "missing ETag on GET /"
+
+req_304 = urllib.request.Request(f"{base_url}/", headers={"If-None-Match": root_etag})
+try:
+    urllib.request.urlopen(req_304)
+    raise SystemExit("expected 304 Not Modified on GET /")
+except urllib.error.HTTPError as e:
+    assert e.code == 304, e.code
+
+try:
+    urllib.request.urlopen(f"{base_url}/assets/nonexistent.mjs")
+    raise SystemExit("expected 404 on /assets/nonexistent.mjs")
+except urllib.error.HTTPError as e:
+    assert e.code == 404, e.code
+
+spec_re = re.compile(r'^\s*(?:import|export)\s+(?:[^"\']*?\s+from\s+)?["\']([^"\']+)["\']', re.M)
+queue = ["wasi.app.web.mjs"]
+visited = set()
+
+while queue:
+    mod = queue.pop(0)
+    if mod in visited:
+        continue
+    visited.add(mod)
+    url = f"{base_url}/assets/{mod}"
+    with urllib.request.urlopen(url) as resp:
+        assert resp.status == 200, (url, resp.status)
+        ct = resp.headers.get("Content-Type", "")
+        assert "text/javascript" in ct.lower(), (url, ct)
+        code = resp.read().decode("utf-8")
+    dst = os.path.join(out_dir, mod)
+    with open(dst, "w", encoding="utf-8") as fh:
+        fh.write(code)
+    subprocess.run(["node", "--check", dst], check=True)
+    for m in spec_re.finditer(code):
+        spec = m.group(1)
+        assert spec.startswith("./"), f"bare non-relative import {spec} in {mod}"
+        child = spec[2:]
+        assert "/" not in child and ".." not in child, (mod, spec)
+        if child not in visited:
+            queue.append(child)
+
+print(f"    -> Crawled & syntax-checked {len(visited)} live ES modules from {base_url}/assets/*")
+PY
+
+  echo "  [2/10] Verifying GET /health (RFC3339 date component + live unionid readiness)"
   local health_json
   health_json="$(curl -fsS "$base_url/health")"
   python3 -c '
@@ -169,7 +227,7 @@ assert d["db"] == {"ok": True, "read_only": False}, d
 assert d["timestamp_rfc3339"].endswith("Z") and "T" in d["timestamp_rfc3339"], d
 ' "$health_json"
 
-  echo "  [2/9] Verifying Argon2id register, 409 duplicate email, 401 bad password, 200 login (JWT + Set-Cookie sid)"
+  echo "  [3/10] Verifying Argon2id register, 409 duplicate email, 401 bad password, 200 login (JWT + Set-Cookie sid)"
   local reg_hdr="$run_dir/reg.hdr"
   local reg_body="$run_dir/reg.json"
   local reg_code
@@ -223,7 +281,7 @@ for line in open(sys.argv[1]):
 raise SystemExit("missing Set-Cookie sid header")
 ' "$login_hdr")"
 
-  echo "  [3/9] Verifying GET /api/auth/me via Bearer JWT, ChaCha20-Poly1305 Cookie sid, 401 unauthenticated, and logout"
+  echo "  [4/10] Verifying GET /api/auth/me via Bearer JWT, ChaCha20-Poly1305 Cookie sid, 401 unauthenticated, and logout"
   local unauth_me_code
   unauth_me_code="$(curl -sS -o /dev/null -w "%{http_code}" "$base_url/api/auth/me")"
   [[ "$unauth_me_code" == "401" ]]
@@ -240,7 +298,7 @@ raise SystemExit("missing Set-Cookie sid header")
   curl -fsS -D "$logout_hdr" -X POST "$base_url/api/auth/logout" >/dev/null
   grep -qi "Max-Age=0" "$logout_hdr"
 
-  echo "  [4/9] Verifying RBAC GET /api/admin/summary (403 as user, 200 as admin)"
+  echo "  [5/10] Verifying RBAC GET /api/admin/summary (403 as user, 200 as admin)"
   local alice_admin_code
   alice_admin_code="$(curl -sS -o /dev/null -w "%{http_code}" \
     -H "Authorization: Bearer $alice_jwt" "$base_url/api/admin/summary")"
@@ -269,7 +327,7 @@ raise SystemExit("missing Set-Cookie sid header")
     -H "Authorization: Bearer $admin_jwt" "$base_url/api/admin/summary")"
   [[ "$admin_sum_code" == "200" ]]
 
-  echo "  [5/9] Creating 3 tasks (overdue + Idempotency-Key deterministic replay + 409 conflict on mutated retry)"
+  echo "  [6/10] Creating 3 tasks (overdue + Idempotency-Key deterministic replay + 409 conflict on mutated retry)"
   local t1_first="$run_dir/t1_first.json"
   local t1_code
   t1_code="$(curl -sS -o "$t1_first" -w "%{http_code}" \
@@ -314,7 +372,7 @@ assert f1["task"]["state"] == {"tag": "Pending"}, f1
   curl -fsS -X POST -H "Authorization: Bearer $alice_jwt" -H "Content-Type: application/json" \
     -d '{"title":"Verify redb snapshot backup","due_at_ms":4102444800000}' "$base_url/api/tasks" >"$run_dir/t3.json"
 
-  echo "  [6/9] Verifying unionid keyset cursor pagination (GET /api/tasks?limit=2) & SHA-256 ETag 304"
+  echo "  [7/10] Verifying unionid keyset cursor pagination (GET /api/tasks?limit=2) & SHA-256 ETag 304"
   local p1_hdr="$run_dir/p1.hdr"
   local p1_json
   p1_json="$(curl -fsS -D "$p1_hdr" -H "Authorization: Bearer $alice_jwt" "$base_url/api/tasks?limit=2")"
@@ -351,7 +409,7 @@ assert len(d["items"]) == 1 and d["has_more"] is False, d
 assert d["items"][0]["id"] == 3, d
 ' "$p2_json"
 
-  echo "  [7/9] Verifying ADT state transitions (Pending -> Running -> Done, plus 409 guard)"
+  echo "  [8/10] Verifying ADT state transitions (Pending -> Running -> Done, plus 409 guard)"
   local premature_complete_code
   premature_complete_code="$(curl -sS -o /dev/null -w "%{http_code}" \
     -X POST -H "Authorization: Bearer $alice_jwt" "$base_url/api/tasks/2/complete")"
@@ -386,7 +444,7 @@ st = json.loads(sys.argv[1])["task"]["state"]
 assert st["tag"] == "Done" and isinstance(st["completed_at_ms"], (int, float)), st
 ' "$completed_json"
 
-  echo "  [8/9] Verifying Cron sweep (401 without X-Cron-Secret, 200 overdue Pending -> Expired, idempotent replay)"
+  echo "  [9/10] Verifying Cron sweep (401 without X-Cron-Secret, 200 overdue Pending -> Expired, idempotent replay)"
   local cron_unauth_code
   cron_unauth_code="$(curl -sS -o /dev/null -w "%{http_code}" \
     -X POST "$base_url/_internal/cron/sweep-expired")"
@@ -429,7 +487,7 @@ assert d["tasks_by_state"] == {"Pending": 1, "Running": 0, "Done": 1, "Expired":
 assert d["cron_runs"] == {"total_runs": 1, "total_swept": 1}, d
 ' "$final_sum_json"
 
-  echo "  [9/9] Graceful supervisor shutdown & offline unionid redb storage integrity check"
+  echo "  [10/10] Graceful supervisor shutdown & offline unionid redb storage integrity check"
   kill -TERM "$ACTIVE_SUP_PID" >/dev/null 2>&1 || true
   wait "$ACTIVE_SUP_PID" >/dev/null 2>&1 || true
   ACTIVE_SUP_PID=""

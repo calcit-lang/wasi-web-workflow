@@ -117,14 +117,17 @@ HTTP_URL="http://$HTTP_ADDR"
 
 if [[ ! -f "$ROOT_DIR/.calcit/modules/calcit.std/calcit.cirru" || \
       ! -f "$ROOT_DIR/.calcit/modules/calcit.web/calcit.cirru" || \
-      ! -f "$ROOT_DIR/.calcit/modules/unionid.calcit/calcit.cirru" ]]; then
+      ! -f "$ROOT_DIR/.calcit/modules/unionid.calcit/calcit.cirru" || \
+      ! -f "$ROOT_DIR/.calcit/modules/respo.calcit/calcit.cirru" || \
+      ! -f "$ROOT_DIR/.calcit/modules/respo-ui.calcit/calcit.cirru" || \
+      ! -f "$ROOT_DIR/.calcit/modules/respo-router.calcit/calcit.cirru" || \
+      ! -f "$ROOT_DIR/.calcit/modules/js-ffi/calcit.cirru" ]]; then
   bash "$ROOT_DIR/scripts/link-local-modules.sh"
 fi
 
 if [[ "$SKIP_BUILD" != "1" || ! -f "$ROOT_DIR/build/app.wasm" ]]; then
-  mkdir -p "$ROOT_DIR/build"
-  echo "[dev-up] compiling WASI HTTP 0.2 component -> build/app.wasm"
-  "$CALCIT_BIN" calcit.cirru wasi --entry http --world http --output "$ROOT_DIR/build/app.wasm"
+  echo "[dev-up] building zero-bundler Respo ESM + WASI HTTP 0.2 component -> build/app.wasm"
+  CALCIT_BIN="$CALCIT_BIN" bash "$ROOT_DIR/scripts/build-fullstack.sh"
 fi
 
 mkdir -p "$(dirname "$DB_PATH")"

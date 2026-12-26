@@ -6,6 +6,7 @@
     :default $ {} (:description "|Pure domain & protocol self-check entry") (:init-fn 'wasi.app.main/main!) (:reload-fn 'wasi.app.main/reload!) (:target :native)
       :feature-policy $ {} $ :dynamic :error
       :modules $ []
+      :type-slots $ {} $ :dispatch-op 'wasi.app.web-types/WebOp
     :http $ {}
       :description "|WASI HTTP 0.2 incoming-handler entry for Spin and wasmtime serve"
       :init-fn 'wasi.app.http/handle-request
@@ -13,7 +14,125 @@
       :reload-fn 'wasi.app.http/reload!
       :feature-policy $ {} $ :dynamic :error
       :modules $ []
+    :web $ {}
+      :description "|Browser Respo SPA entry (pure ESM, zero bundler)"
+      :init-fn 'wasi.app.web/main!
+      :reload-fn 'wasi.app.web/reload!
+      :target :browser
+      :feature-policy $ {} $ :dynamic :error
+      :modules $ []
+      :type-slots $ {} $ :dispatch-op 'wasi.app.web-types/WebOp
   :files $ {}
+    'wasi.app.assets $ %{} 'FileEntry
+      :defs $ {}
+        'StaticAsset $ %{} 'CodeEntry
+          :code $ quote $ defstruct StaticAsset (:content-type String) (:cache-control String) (:body String)
+          :schema $ quote StructDef
+        'index-html-asset $ %{} 'CodeEntry
+          :code $ quote $ defn index-html-asset ()
+            fn-type $ Fn $ -> StaticAsset
+            StaticAsset :content-type "|text/html; charset=utf-8" :cache-control |no-cache :body $ include-text |public/index.html
+          :schema $ quote $ Fn (-> StaticAsset)
+        'lookup-js-module-body $ %{} 'CodeEntry
+          :code $ quote $ defn lookup-js-module-body (name)
+            fn-type $ Fn String $ -> (Option String)
+            cond
+                = name |$runtime.mjs
+                Some $ include-text |build/js-out/$runtime.mjs
+              (= name |calcit.build-errors.mjs)
+                Some $ include-text |build/js-out/calcit.build-errors.mjs
+              (= name |calcit.core.mjs)
+                Some $ include-text |build/js-out/calcit.core.mjs
+              (= name |calcit.std.encoding.mjs)
+                Some $ include-text |build/js-out/calcit.std.encoding.mjs
+              (= name |calcit.std.pure.mjs)
+                Some $ include-text |build/js-out/calcit.std.pure.mjs
+              (= name |calcit.web.http.mjs)
+                Some $ include-text |build/js-out/calcit.web.http.mjs
+              (= name |index.mjs)
+                Some $ include-text |build/js-out/index.mjs
+              (= name |js-ffi.browser.mjs)
+                Some $ include-text |build/js-out/js-ffi.browser.mjs
+              (= name |js-ffi.contract.mjs)
+                Some $ include-text |build/js-out/js-ffi.contract.mjs
+              (= name |js-ffi.shared.mjs)
+                Some $ include-text |build/js-out/js-ffi.shared.mjs
+              (= name |main.mjs)
+                Some $ include-text |build/js-out/main.mjs
+              (= name |respo.controller.client.mjs)
+                Some $ include-text |build/js-out/respo.controller.client.mjs
+              (= name |respo.controller.resolve.mjs)
+                Some $ include-text |build/js-out/respo.controller.resolve.mjs
+              (= name |respo.core.mjs)
+                Some $ include-text |build/js-out/respo.core.mjs
+              (= name |respo.dom.mjs)
+                Some $ include-text |build/js-out/respo.dom.mjs
+              (= name |respo.ffi.browser.mjs)
+                Some $ include-text |build/js-out/respo.ffi.browser.mjs
+              (= name |respo.memo.mjs)
+                Some $ include-text |build/js-out/respo.memo.mjs
+              (= name |respo.render.diff.mjs)
+                Some $ include-text |build/js-out/respo.render.diff.mjs
+              (= name |respo.render.dom.mjs)
+                Some $ include-text |build/js-out/respo.render.dom.mjs
+              (= name |respo.render.effect.mjs)
+                Some $ include-text |build/js-out/respo.render.effect.mjs
+              (= name |respo.render.events.mjs)
+                Some $ include-text |build/js-out/respo.render.events.mjs
+              (= name |respo.render.patch.mjs)
+                Some $ include-text |build/js-out/respo.render.patch.mjs
+              (= name |respo.schema.mjs)
+                Some $ include-text |build/js-out/respo.schema.mjs
+              (= name |respo.util.detect.mjs)
+                Some $ include-text |build/js-out/respo.util.detect.mjs
+              (= name |respo.util.dom.mjs)
+                Some $ include-text |build/js-out/respo.util.dom.mjs
+              (= name |respo.util.format.mjs)
+                Some $ include-text |build/js-out/respo.util.format.mjs
+              (= name |respo.util.list.mjs)
+                Some $ include-text |build/js-out/respo.util.list.mjs
+              (= name |unionid.protocol.mjs)
+                Some $ include-text |build/js-out/unionid.protocol.mjs
+              (= name |unionid.wire.mjs)
+                Some $ include-text |build/js-out/unionid.wire.mjs
+              (= name |wasi.app.domain.mjs)
+                Some $ include-text |build/js-out/wasi.app.domain.mjs
+              (= name |wasi.app.web-api.mjs)
+                Some $ include-text |build/js-out/wasi.app.web-api.mjs
+              (= name |wasi.app.web-types.mjs)
+                Some $ include-text |build/js-out/wasi.app.web-types.mjs
+              (= name |wasi.app.web-ui.mjs)
+                Some $ include-text |build/js-out/wasi.app.web-ui.mjs
+              (= name |wasi.app.web.mjs)
+                Some $ include-text |build/js-out/wasi.app.web.mjs
+              true None
+          :schema $ quote $ Fn String
+            -> $ Option String
+        'lookup-static-js-asset $ %{} 'CodeEntry
+          :code $ quote $ defn lookup-static-js-asset (filepath)
+            fn-type $ Fn String $ -> (Option StaticAsset)
+            if
+              or (.empty? filepath)
+                or (.includes? filepath |..) (.includes? filepath |/)
+              , None $ match (lookup-js-module-body filepath)
+                (:none) None
+                (:some body)
+                  Some $ StaticAsset :content-type "|text/javascript; charset=utf-8" :cache-control "|public, max-age=0, must-revalidate" :body body
+          :schema $ quote $ Fn String
+            -> $ Option StaticAsset
+          :tests $ [] $ %{} 'TestEntry (:name |asset-lookup-and-path-guard)
+            :code $ quote $ do
+              assert= true $ .some? $ wasi.app.assets/lookup-static-js-asset |wasi.app.web.mjs
+              assert= true $ .some? $ wasi.app.assets/lookup-static-js-asset |$runtime.mjs
+              assert= true $ .none? $ wasi.app.assets/lookup-static-js-asset |../secret.txt
+              assert= true $ .none? $ wasi.app.assets/lookup-static-js-asset |nonexistent.mjs
+            :tags $ #{} :pure
+        'registered-js-modules $ %{} 'CodeEntry
+          :code $ quote $ def registered-js-modules
+            [] |$runtime.mjs |calcit.build-errors.mjs |calcit.core.mjs |calcit.std.encoding.mjs |calcit.std.pure.mjs |calcit.web.http.mjs |index.mjs |js-ffi.browser.mjs |js-ffi.contract.mjs |js-ffi.shared.mjs |main.mjs |respo.controller.client.mjs |respo.controller.resolve.mjs |respo.core.mjs |respo.dom.mjs |respo.ffi.browser.mjs |respo.memo.mjs |respo.render.diff.mjs |respo.render.dom.mjs |respo.render.effect.mjs |respo.render.events.mjs |respo.render.patch.mjs |respo.schema.mjs |respo.util.detect.mjs |respo.util.dom.mjs |respo.util.format.mjs |respo.util.list.mjs |unionid.protocol.mjs |unionid.wire.mjs |wasi.app.domain.mjs |wasi.app.web-api.mjs |wasi.app.web-types.mjs |wasi.app.web-ui.mjs |wasi.app.web.mjs
+          :schema $ quote $ List String
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns wasi.app.assets
     'wasi.app.config $ %{} 'FileEntry
       :defs $ {}
         'AppConfig $ %{} 'CodeEntry
@@ -622,14 +741,26 @@
         'AdminSummary $ %{} 'CodeEntry
           :code $ quote $ defstruct AdminSummary (:users-total Number) (:tasks-pending Number) (:tasks-running Number) (:tasks-done Number) (:tasks-expired Number) (:cron-runs-total Number) (:cron-swept-total Number)
           :schema $ quote StructDef
+        'AuthUser $ %{} 'CodeEntry
+          :code $ quote $ defstruct AuthUser (:id Number) (:email String) (:role String) (:created-at-ms Number)
+          :schema $ quote StructDef
         'CronRunRecord $ %{} 'CodeEntry
           :code $ quote $ defstruct CronRunRecord (:run-key String) (:swept-count Number) (:ran-at-ms Number)
+          :schema $ quote StructDef
+        'HealthInfo $ %{} 'CodeEntry
+          :code $ quote $ defstruct HealthInfo (:ok Bool) (:service String) (:db-ok Bool) (:db-read-only Bool) (:timestamp-rfc3339 String)
           :schema $ quote StructDef
         'SweepResult $ %{} 'CodeEntry
           :code $ quote $ defstruct SweepResult (:run-key String) (:swept Number) (:replayed Bool)
           :schema $ quote StructDef
         'TaskCreateResult $ %{} 'CodeEntry
           :code $ quote $ defstruct TaskCreateResult (:task TaskRecord) (:replayed Bool)
+          :schema $ quote StructDef
+        'TaskListPage $ %{} 'CodeEntry
+          :code $ quote $ defstruct TaskListPage
+            :items $ List TaskRecord
+            :next-cursor $ Option String
+            :has-more Bool
           :schema $ quote StructDef
         'TaskPageResult $ %{} 'CodeEntry
           :code $ quote $ defstruct TaskPageResult
@@ -668,6 +799,11 @@
                 |total_runs $ JsonValue :number $ :cron-runs-total s
                 |total_swept $ JsonValue :number $ :cron-swept-total s
           :schema $ quote $ Fn AdminSummary (-> JsonValue)
+        'auth-user-admin? $ %{} 'CodeEntry
+          :code $ quote $ defn auth-user-admin? (user)
+            fn-type $ Fn AuthUser $ -> Bool
+            = (:role user) |admin
+          :schema $ quote $ Fn AuthUser (-> Bool)
         'conflict-error $ %{} 'CodeEntry
           :code $ quote $ defn conflict-error (message)
             fn-type $ Fn String $ -> ApiError
@@ -689,6 +825,20 @@
                         Result :ok $ CronRunRecord :run-key rk :swept-count sc :ran-at-ms ts
           :schema $ quote $ Fn (Map String UnidValue)
             -> $ Result CronRunRecord String
+        'decode-json-tasks-loop $ %{} 'CodeEntry
+          :code $ quote $ defn decode-json-tasks-loop (xs idx total acc)
+            fn-type $ Fn (List JsonValue) Number Number (List TaskRecord)
+              -> $ Result (List TaskRecord) String
+            if (>= idx total) (Result :ok acc)
+              match (.get xs idx)
+                (:none) (Result :err "|unexpected missing array element")
+                (:some item-jv)
+                  match (json->task item-jv)
+                    (:err msg) (Result :err msg)
+                    (:ok item)
+                      recur xs (+ idx 1) total $ .append acc item
+          :schema $ quote $ Fn (List JsonValue) Number Number (List TaskRecord)
+            -> $ Result (List TaskRecord) String
         'decode-opt-int-col $ %{} 'CodeEntry
           :code $ quote $ defn decode-opt-int-col (row col)
             fn-type $ Fn (Map String UnidValue) String $ ->
@@ -862,6 +1012,30 @@
               _ $ Result :err "|expected JSON object body"
           :schema $ quote $ Fn JsonValue
             -> $ Result (Map String JsonValue) String
+        'extract-api-error-message $ %{} 'CodeEntry
+          :code $ quote $ defn extract-api-error-message (raw-body status)
+            fn-type $ Fn String Number $ -> String
+            let
+                fallback $ str "|HTTP " status
+              match (json:parse raw-body)
+                (:err _) fallback
+                (:ok doc)
+                  match (expect-json-object doc)
+                    (:err _) fallback
+                    (:ok obj)
+                      match (.get obj |error)
+                        (:some err-jv)
+                          match (expect-json-object err-jv)
+                            (:err _) fallback
+                            (:ok err-obj)
+                              match (json-opt-string err-obj |message)
+                                (:ok msg-opt) (.unwrap-or msg-opt fallback)
+                                (:err _) fallback
+                        (:none)
+                          match (json-opt-string obj |message)
+                            (:ok msg-opt) (.unwrap-or msg-opt fallback)
+                            (:err _) fallback
+          :schema $ quote $ Fn String Number (-> String)
         'has-whitespace-loop $ %{} 'CodeEntry
           :code $ quote $ defn has-whitespace-loop (s idx total)
             fn-type $ Fn String Number Number $ -> Bool
@@ -872,6 +1046,250 @@
                 or (<= code 32) (= code 127)
                 , true $ recur s (+ idx 1) total
           :schema $ quote $ Fn String Number Number (-> Bool)
+        'json->admin-summary $ %{} 'CodeEntry
+          :code $ quote $ defn json->admin-summary (doc)
+            fn-type $ Fn JsonValue $ -> (Result AdminSummary String)
+            match (expect-json-object doc)
+              (:err msg) (Result :err msg)
+              (:ok obj)
+                match (json-req-int obj |users_total)
+                  (:err msg) (Result :err msg)
+                  (:ok users-total)
+                    match (json-req-object obj |tasks_by_state)
+                      (:err msg) (Result :err msg)
+                      (:ok by-st)
+                        match (json-req-int by-st |Pending)
+                          (:err msg) (Result :err msg)
+                          (:ok pending-n)
+                            match (json-req-int by-st |Running)
+                              (:err msg) (Result :err msg)
+                              (:ok running-n)
+                                match (json-req-int by-st |Done)
+                                  (:err msg) (Result :err msg)
+                                  (:ok done-n)
+                                    match (json-req-int by-st |Expired)
+                                      (:err msg) (Result :err msg)
+                                      (:ok expired-n)
+                                        match (json-req-object obj |cron_runs)
+                                          (:err msg) (Result :err msg)
+                                          (:ok cron-obj)
+                                            match (json-req-int cron-obj |total_runs)
+                                              (:err msg) (Result :err msg)
+                                              (:ok cron-runs)
+                                                match (json-req-int cron-obj |total_swept)
+                                                  (:err msg) (Result :err msg)
+                                                  (:ok cron-swept)
+                                                    Result :ok $ AdminSummary :users-total users-total :tasks-pending pending-n :tasks-running running-n :tasks-done done-n :tasks-expired expired-n :cron-runs-total cron-runs :cron-swept-total cron-swept
+          :schema $ quote $ Fn JsonValue
+            -> $ Result AdminSummary String
+          :tests $ [] $ %{} 'TestEntry (:name |summary-json-roundtrip)
+            :code $ quote $ let
+                s $ wasi.app.domain/AdminSummary :users-total 2 :tasks-pending 1 :tasks-running 0 :tasks-done 1 :tasks-expired 1 :cron-runs-total 1 :cron-swept-total 1
+              assert= (Result :ok s)
+                wasi.app.domain/json->admin-summary $ wasi.app.domain/admin-summary->json s
+            :tags $ #{} :pure
+        'json->auth-user $ %{} 'CodeEntry
+          :code $ quote $ defn json->auth-user (doc)
+            fn-type $ Fn JsonValue $ -> (Result AuthUser String)
+            match (expect-json-object doc)
+              (:err msg) (Result :err msg)
+              (:ok outer)
+                let
+                    obj-res $ match (.get outer |user)
+                      (:some nested) (expect-json-object nested)
+                      (:none) (Result :ok outer)
+                  match obj-res
+                    (:err msg) (Result :err msg)
+                    (:ok obj)
+                      match (json-req-int obj |id)
+                        (:err msg) (Result :err msg)
+                        (:ok uid)
+                          match (json-req-string obj |email)
+                            (:err msg) (Result :err msg)
+                            (:ok email)
+                              match (json-req-string obj |role)
+                                (:err msg) (Result :err msg)
+                                (:ok role-str)
+                                  match (parse-user-role role-str)
+                                    (:err msg) (Result :err msg)
+                                    (:ok parsed-role)
+                                      match (json-req-int obj |created_at_ms)
+                                        (:err msg) (Result :err msg)
+                                        (:ok created-ms)
+                                          Result :ok $ AuthUser :id uid :email email :role (role->string parsed-role) :created-at-ms created-ms
+          :schema $ quote $ Fn JsonValue
+            -> $ Result AuthUser String
+          :tests $ [] $ %{} 'TestEntry (:name |user-json-roundtrip)
+            :code $ quote $ let
+                rec $ wasi.app.domain/UserRecord :id 3 :email |admin@example.com :password-hash |secret-phc :role (wasi.app.domain/UserRole :admin) :created-at-ms 12345
+                env $ JsonValue :object $ {}
+                  |ok $ JsonValue :bool true
+                  |user $ wasi.app.domain/user->public-json rec
+              assert=
+                Result :ok $ wasi.app.domain/AuthUser :id 3 :email |admin@example.com :role |admin :created-at-ms 12345
+                wasi.app.domain/json->auth-user env
+            :tags $ #{} :pure
+        'json->health-info $ %{} 'CodeEntry
+          :code $ quote $ defn json->health-info (doc)
+            fn-type $ Fn JsonValue $ -> (Result HealthInfo String)
+            match (expect-json-object doc)
+              (:err msg) (Result :err msg)
+              (:ok obj)
+                match (json-req-bool obj |ok)
+                  (:err msg) (Result :err msg)
+                  (:ok ok?)
+                    match (json-req-string obj |service)
+                      (:err msg) (Result :err msg)
+                      (:ok svc)
+                        match (json-req-object obj |db)
+                          (:err msg) (Result :err msg)
+                          (:ok db-obj)
+                            match (json-req-bool db-obj |ok)
+                              (:err msg) (Result :err msg)
+                              (:ok db-ok)
+                                match (json-req-bool db-obj |read_only)
+                                  (:err msg) (Result :err msg)
+                                  (:ok db-ro)
+                                    match (json-req-string obj |timestamp_rfc3339)
+                                      (:err msg) (Result :err msg)
+                                      (:ok ts)
+                                        Result :ok $ HealthInfo :ok ok? :service svc :db-ok db-ok :db-read-only db-ro :timestamp-rfc3339 ts
+          :schema $ quote $ Fn JsonValue
+            -> $ Result HealthInfo String
+          :tests $ [] $ %{} 'TestEntry (:name |health-json-decode)
+            :code $ quote $ match
+              json:parse "|{\"ok\":true,\"service\":\"wasi-web-workflow\",\"db\":{\"ok\":true,\"read_only\":false},\"timestamp_rfc3339\":\"2026-12-26T12:00:00Z\"}"
+              (:err msg) (raise msg)
+              (:ok doc)
+                assert=
+                  Result :ok $ wasi.app.domain/HealthInfo :ok true :service |wasi-web-workflow :db-ok true :db-read-only false :timestamp-rfc3339 |2026-12-26T12:00:00Z
+                  wasi.app.domain/json->health-info doc
+            :tags $ #{} :pure
+        'json->task $ %{} 'CodeEntry
+          :code $ quote $ defn json->task (doc)
+            fn-type $ Fn JsonValue $ -> (Result TaskRecord String)
+            match (expect-json-object doc)
+              (:err msg) (Result :err msg)
+              (:ok outer)
+                let
+                    obj-res $ match (.get outer |task)
+                      (:some nested) (expect-json-object nested)
+                      (:none) (Result :ok outer)
+                  match obj-res
+                    (:err msg) (Result :err msg)
+                    (:ok obj)
+                      match (json-req-int obj |id)
+                        (:err msg) (Result :err msg)
+                        (:ok task-id)
+                          match (json-req-string obj |owner_email)
+                            (:err msg) (Result :err msg)
+                            (:ok owner-email)
+                              match (json-req-string obj |title)
+                                (:err msg) (Result :err msg)
+                                (:ok title)
+                                  match (.get obj |state)
+                                    (:none) (Result :err "|missing required field 'state'")
+                                    (:some st-jv)
+                                      match (json->task-state st-jv)
+                                        (:err msg) (Result :err msg)
+                                        (:ok st)
+                                          match (json-opt-int obj |due_at_ms)
+                                            (:err msg) (Result :err msg)
+                                            (:ok due-opt)
+                                              match (json-req-int obj |created_at_ms)
+                                                (:err msg) (Result :err msg)
+                                                (:ok created-ms)
+                                                  Result :ok $ TaskRecord :id task-id :owner-email owner-email :title title :state st :due-at-ms due-opt :created-at-ms created-ms
+          :schema $ quote $ Fn JsonValue
+            -> $ Result TaskRecord String
+          :tests $ [] $ %{} 'TestEntry (:name |task-json-roundtrip)
+            :code $ quote $ let
+                t $ wasi.app.domain/TaskRecord :id 7 :owner-email |alice@example.com :title "|Deploy WASI" :state (wasi.app.domain/TaskState :running 1 |respo) :due-at-ms (Some 9000) :created-at-ms 5000
+              assert= (Result :ok t)
+                wasi.app.domain/json->task $ wasi.app.domain/task->json t
+            :tags $ #{} :pure
+        'json->task-list-page $ %{} 'CodeEntry
+          :code $ quote $ defn json->task-list-page (doc)
+            fn-type $ Fn JsonValue $ -> (Result TaskListPage String)
+            match (expect-json-object doc)
+              (:err msg) (Result :err msg)
+              (:ok obj)
+                match (json-req-array obj |items)
+                  (:err msg) (Result :err msg)
+                  (:ok raw-items)
+                    match
+                      decode-json-tasks-loop raw-items 0 (.len raw-items) ([])
+                      (:err msg) (Result :err msg)
+                      (:ok items)
+                        match (json-opt-string obj |next_cursor)
+                          (:err msg) (Result :err msg)
+                          (:ok next-cur)
+                            match (json-req-bool obj |has_more)
+                              (:err msg) (Result :err msg)
+                              (:ok has-more)
+                                Result :ok $ TaskListPage :items items :next-cursor next-cur :has-more has-more
+          :schema $ quote $ Fn JsonValue
+            -> $ Result TaskListPage String
+          :tests $ [] $ %{} 'TestEntry (:name |page-json-decode)
+            :code $ quote $ let
+                t $ wasi.app.domain/TaskRecord :id 1 :owner-email |alice@example.com :title |First :state (wasi.app.domain/TaskState :pending) :due-at-ms None :created-at-ms 100
+                payload $ JsonValue :object $ {}
+                  |ok $ JsonValue :bool true
+                  |items $ JsonValue :array $ [] (wasi.app.domain/task->json t)
+                  |next_cursor $ JsonValue :string |cur-1
+                  |has_more $ JsonValue :bool true
+              assert=
+                Result :ok $ wasi.app.domain/TaskListPage :items ([] t) :next-cursor (Some |cur-1) :has-more true
+                wasi.app.domain/json->task-list-page payload
+            :tags $ #{} :pure
+        'json->task-state $ %{} 'CodeEntry
+          :code $ quote $ defn json->task-state (doc)
+            fn-type $ Fn JsonValue $ -> (Result TaskState String)
+            match (expect-json-object doc)
+              (:err msg) (Result :err msg)
+              (:ok obj)
+                match (json-req-string obj |tag)
+                  (:err msg) (Result :err msg)
+                  (:ok tag)
+                    cond
+                        = tag |Pending
+                        Result :ok $ TaskState :pending
+                      (= tag |Running)
+                        match (json-req-int obj |attempt)
+                          (:err msg) (Result :err msg)
+                          (:ok attempt)
+                            match (json-req-string obj |worker)
+                              (:err msg) (Result :err msg)
+                              (:ok worker)
+                                Result :ok $ TaskState :running attempt worker
+                      (= tag |Done)
+                        match (json-req-int obj |completed_at_ms)
+                          (:err msg) (Result :err msg)
+                          (:ok completed-ms)
+                            Result :ok $ TaskState :done completed-ms
+                      (= tag |Expired)
+                        match (json-req-int obj |expired_at_ms)
+                          (:err msg) (Result :err msg)
+                          (:ok expired-ms)
+                            Result :ok $ TaskState :expired expired-ms
+                      true $ Result :err $ str "|unknown TaskState tag '" tag |'
+          :schema $ quote $ Fn JsonValue
+            -> $ Result TaskState String
+          :tests $ [] $ %{} 'TestEntry (:name |isomorphic-adt-json-roundtrip)
+            :code $ quote $ let
+                s1 $ wasi.app.domain/TaskState :pending
+                s2 $ wasi.app.domain/TaskState :running 3 |wasi-worker
+                s3 $ wasi.app.domain/TaskState :done 1700000000000
+                s4 $ wasi.app.domain/TaskState :expired 1700000005000
+              assert= (Result :ok s1)
+                wasi.app.domain/json->task-state $ wasi.app.domain/task-state->json s1
+              assert= (Result :ok s2)
+                wasi.app.domain/json->task-state $ wasi.app.domain/task-state->json s2
+              assert= (Result :ok s3)
+                wasi.app.domain/json->task-state $ wasi.app.domain/task-state->json s3
+              assert= (Result :ok s4)
+                wasi.app.domain/json->task-state $ wasi.app.domain/task-state->json s4
+            :tags $ #{} :pure
         'json-opt-int $ %{} 'CodeEntry
           :code $ quote $ defn json-opt-int (obj key)
             fn-type $ Fn (Map String JsonValue) String $ ->
@@ -903,6 +1321,56 @@
                   _ $ Result :err $ str "|field '" key "|' must be a string"
           :schema $ quote $ Fn (Map String JsonValue) String
             -> $ Result (Option String) String
+        'json-req-array $ %{} 'CodeEntry
+          :code $ quote $ defn json-req-array (obj key)
+            fn-type $ Fn (Map String JsonValue) String $ ->
+              Result (List JsonValue) String
+            match (.get obj key)
+              (:none)
+                Result :err $ str "|missing required array field '" key |'
+              (:some v)
+                match v
+                  (:array items) (Result :ok items)
+                  _ $ Result :err $ str "|field '" key "|' must be an array"
+          :schema $ quote $ Fn (Map String JsonValue) String
+            -> $ Result (List JsonValue) String
+        'json-req-bool $ %{} 'CodeEntry
+          :code $ quote $ defn json-req-bool (obj key)
+            fn-type $ Fn (Map String JsonValue) String $ -> (Result Bool String)
+            match (.get obj key)
+              (:none)
+                Result :err $ str "|missing required boolean field '" key |'
+              (:some v)
+                match v
+                  (:bool b) (Result :ok b)
+                  _ $ Result :err $ str "|field '" key "|' must be a boolean"
+          :schema $ quote $ Fn (Map String JsonValue) String
+            -> $ Result Bool String
+        'json-req-int $ %{} 'CodeEntry
+          :code $ quote $ defn json-req-int (obj key)
+            fn-type $ Fn (Map String JsonValue) String $ -> (Result Number String)
+            match (json-opt-int obj key)
+              (:err msg) (Result :err msg)
+              (:ok opt)
+                match opt
+                  (:none)
+                    Result :err $ str "|missing required integer field '" key |'
+                  (:some n) (Result :ok n)
+          :schema $ quote $ Fn (Map String JsonValue) String
+            -> $ Result Number String
+        'json-req-object $ %{} 'CodeEntry
+          :code $ quote $ defn json-req-object (obj key)
+            fn-type $ Fn (Map String JsonValue) String $ ->
+              Result (Map String JsonValue) String
+            match (.get obj key)
+              (:none)
+                Result :err $ str "|missing required object field '" key |'
+              (:some v)
+                match v
+                  (:object inner) (Result :ok inner)
+                  _ $ Result :err $ str "|field '" key "|' must be an object"
+          :schema $ quote $ Fn (Map String JsonValue) String
+            -> $ Result (Map String JsonValue) String
         'json-req-string $ %{} 'CodeEntry
           :code $ quote $ defn json-req-string (obj key)
             fn-type $ Fn (Map String JsonValue) String $ -> (Result String String)
@@ -965,21 +1433,6 @@
                 true $ Result :err $ str "|invalid user role '" raw "|' (expected 'user' or 'admin')"
           :schema $ quote $ Fn String
             -> $ Result UserRole String
-        'principal->public-json $ %{} 'CodeEntry
-          :code $ quote $ defn principal->public-json (principal)
-            fn-type $ Fn AuthPrincipal $ -> JsonValue
-            let
-                roles-jv $ .map (:roles principal)
-                  fn (r)
-                    fn-type $ Fn String $ -> JsonValue
-                    JsonValue :string r
-              JsonValue :object $ {}
-                |subject $ JsonValue :string $ :subject principal
-                |roles $ JsonValue :array roles-jv
-                |issued_at_ms $ JsonValue :number $ :issued-at-ms principal
-                |expires_at_ms $ JsonValue :number $ :expires-at-ms principal
-                |session_id $ JsonValue :string $ :session-id principal
-          :schema $ quote $ Fn AuthPrincipal (-> JsonValue)
         'role->roles-list $ %{} 'CodeEntry
           :code $ quote $ defn role->roles-list (role)
             fn-type $ Fn UserRole $ -> (List String)
@@ -1030,6 +1483,31 @@
                   |tag $ JsonValue :string |Expired
                   |expired_at_ms $ JsonValue :number expired-ms
           :schema $ quote $ Fn TaskState (-> JsonValue)
+        'task-state-label $ %{} 'CodeEntry
+          :code $ quote $ defn task-state-label (st)
+            fn-type $ Fn TaskState $ -> String
+            match st
+              (:pending) |Pending
+              (:running attempt worker) (str "|Running (attempt " attempt "| · " worker "|)")
+              (:done _completed-ms) |Done
+              (:expired _expired-ms) "|Expired (swept by Cron)"
+          :schema $ quote $ Fn TaskState (-> String)
+          :tests $ [] $ %{} 'TestEntry (:name |adt-labels)
+            :code $ quote $ do
+              assert= |Pending $ wasi.app.domain/task-state-label $ wasi.app.domain/TaskState :pending
+              assert= "|Running (attempt 2 · spin-worker)" $ wasi.app.domain/task-state-label $ wasi.app.domain/TaskState :running 2 |spin-worker
+              assert= |Done $ wasi.app.domain/task-state-label $ wasi.app.domain/TaskState :done 100
+              assert= "|Expired (swept by Cron)" $ wasi.app.domain/task-state-label $ wasi.app.domain/TaskState :expired 200
+            :tags $ #{} :pure
+        'task-state-tag $ %{} 'CodeEntry
+          :code $ quote $ defn task-state-tag (st)
+            fn-type $ Fn TaskState $ -> String
+            match st
+              (:pending) |Pending
+              (:running _attempt _worker) |Running
+              (:done _completed-ms) |Done
+              (:expired _expired-ms) |Expired
+          :schema $ quote $ Fn TaskState (-> String)
         'user->public-json $ %{} 'CodeEntry
           :code $ quote $ defn user->public-json (user)
             fn-type $ Fn UserRecord $ -> JsonValue
@@ -1039,6 +1517,23 @@
               |role $ JsonValue :string $ role->string (:role user)
               |created_at_ms $ JsonValue :number $ :created-at-ms user
           :schema $ quote $ Fn UserRecord (-> JsonValue)
+        'validate-task-title $ %{} 'CodeEntry
+          :code $ quote $ defn validate-task-title (raw-title)
+            fn-type $ Fn String $ -> (Result String String)
+            let
+                title $ .trim raw-title "| "
+                n $ .len title
+              if
+                or (= n 0) (> n 200)
+                Result :err "|title must be between 1 and 200 characters"
+                Result :ok title
+          :schema $ quote $ Fn String
+            -> $ Result String String
+          :tests $ [] $ %{} 'TestEntry (:name |title-trim-and-bounds)
+            :code $ quote $ do
+              assert= (Result :ok "|Rotate token") (wasi.app.domain/validate-task-title "|  Rotate token  ")
+              assert= true $ .err? $ wasi.app.domain/validate-task-title "|   "
+            :tags $ #{} :pure
         'variant-record-arg $ %{} 'CodeEntry
           :code $ quote $ defn variant-record-arg (variant)
             fn-type $ Fn UnidVariant $ ->
@@ -1058,7 +1553,6 @@
             -> $ Result (Map String UnidValue) String
       :ns $ %{} 'NsEntry $ :code
         quote $ ns wasi.app.domain $ :require
-          calcit.web.auth :refer $ AuthPrincipal
           calcit.web.http :refer $ ApiError ascii-lower
           unionid.protocol :refer $ PageInfo
           unionid.wire :refer $ UnidValue UnidVariant row-option row-safe-int row-text row-variant unid-int unid-none unid-record unid-some unid-text unid-unit-variant unwrap-named
@@ -1111,6 +1605,9 @@
                 admin-mws $ [] auth-mw $ require-role-middleware |admin
                 cron-mw $ cron-secret-middleware |x-cron-secret $ :cron-secret cfg
                 public-routes $ []
+                  Route :method (HttpMethod :get) :pattern |/ :handler $ make-index-html-handler
+                  Route :method (HttpMethod :get) :pattern |/index.html :handler $ make-index-html-handler
+                  Route :method (HttpMethod :get) :pattern |/assets/*filepath :handler $ make-static-asset-handler
                   Route :method (HttpMethod :get) :pattern |/health :handler $ make-health-handler cfg
                   Route :method (HttpMethod :post) :pattern |/api/auth/register :handler $ make-register-handler cfg
                   Route :method (HttpMethod :post) :pattern |/api/auth/login :handler $ make-login-handler cfg
@@ -1360,6 +1857,15 @@
                         |timestamp_rfc3339 $ JsonValue :string rfc3339
           :schema $ quote $ Fn AppConfig
             -> $ Fn WebContext (-> HttpResponse) (:features :io)
+        'make-index-html-handler $ %{} 'CodeEntry
+          :code $ quote $ defn make-index-html-handler ()
+            fn-type $ Fn $ ->
+              Fn WebContext (-> HttpResponse) (:features :io)
+            fn (ctx)
+              fn-type $ Fn WebContext (-> HttpResponse) (:features :io)
+              serve-static-asset ctx $ index-html-asset
+          :schema $ quote $ Fn
+            -> $ Fn WebContext (-> HttpResponse) (:features :io)
         'make-list-tasks-handler $ %{} 'CodeEntry
           :code $ quote $ defn make-list-tasks-handler (cfg)
             fn-type $ Fn AppConfig $ ->
@@ -1580,6 +2086,21 @@
                                             ctx-conflict ctx "|task cannot transition to Running from its current terminal state"
           :schema $ quote $ Fn AppConfig
             -> $ Fn WebContext (-> HttpResponse) (:features :io)
+        'make-static-asset-handler $ %{} 'CodeEntry
+          :code $ quote $ defn make-static-asset-handler ()
+            fn-type $ Fn $ ->
+              Fn WebContext (-> HttpResponse) (:features :io)
+            fn (ctx)
+              fn-type $ Fn WebContext (-> HttpResponse) (:features :io)
+              match (route-param ctx |filepath)
+                (:none) (ctx-not-found ctx "|missing asset path")
+                (:some filepath)
+                  match (lookup-static-js-asset filepath)
+                    (:none)
+                      ctx-not-found ctx $ str "|static asset not found: " filepath
+                    (:some asset) (serve-static-asset ctx asset)
+          :schema $ quote $ Fn
+            -> $ Fn WebContext (-> HttpResponse) (:features :io)
         'now-epoch-ms $ %{} 'CodeEntry
           :code $ quote $ defn now-epoch-ms ()
             fn-type $ Fn (-> Number) (:features :io)
@@ -1663,6 +2184,21 @@
                             Result :ok $ page-after limit cur
           :schema $ quote $ Fn WebContext
             -> $ Result PageSpec String
+        'principal->public-json $ %{} 'CodeEntry
+          :code $ quote $ defn principal->public-json (principal)
+            fn-type $ Fn AuthPrincipal $ -> JsonValue
+            let
+                roles-jv $ .map (:roles principal)
+                  fn (r)
+                    fn-type $ Fn String $ -> JsonValue
+                    JsonValue :string r
+              JsonValue :object $ {}
+                |subject $ JsonValue :string $ :subject principal
+                |roles $ JsonValue :array roles-jv
+                |issued_at_ms $ JsonValue :number $ :issued-at-ms principal
+                |expires_at_ms $ JsonValue :number $ :expires-at-ms principal
+                |session_id $ JsonValue :string $ :session-id principal
+          :schema $ quote $ Fn AuthPrincipal (-> JsonValue)
         'reload! $ %{} 'CodeEntry
           :code $ quote $ defn reload! ()
             fn-type $ Fn $ -> Unit
@@ -1681,6 +2217,20 @@
                     str |sweep- $ floor $ / now-ms 60000
                     , trimmed
           :schema $ quote $ Fn HttpRequest Number (-> String)
+        'serve-static-asset $ %{} 'CodeEntry
+          :code $ quote $ defn serve-static-asset (ctx asset)
+            fn-type $ Fn WebContext StaticAsset $ -> HttpResponse
+            let
+                etag-tok $ sha256 $ :body asset
+              if
+                etag-matches? (:request ctx) etag-tok
+                not-modified-response etag-tok
+                ->
+                  text-response (assert-type 200 UInt16) (:body asset)
+                  with-header |Content-Type $ :content-type asset
+                  with-header |Cache-Control $ :cache-control asset
+                  with-header |ETag $ format-etag-header etag-tok
+          :schema $ quote $ Fn WebContext StaticAsset (-> HttpResponse)
         'session-cookie-spec $ %{} 'CodeEntry
           :code $ quote $ defn session-cookie-spec (cfg)
             fn-type $ Fn AppConfig $ -> CookieSpec
@@ -1693,12 +2243,13 @@
           calcit.std.date.wit :refer $ to-rfc3339-utc
           calcit.std.hash.wit :refer $ sha256
           calcit.web.auth :refer $ AuthPrincipal hash-password seal-session sign-jwt-hs256 verify-password verify-shared-secret
-          calcit.web.http :refer $ CookieSpec SameSite bad-gateway bad-request clear-cookie-header created-json error-response etag-matches? forbidden format-etag-header header internal-error json-response not-found not-modified-response ok-json parse-strict-int query-first query-int read-body-text read-json-body set-cookie-header unauthorized with-error-request-id with-header
+          calcit.web.http :refer $ CookieSpec SameSite bad-gateway bad-request clear-cookie-header created-json error-response etag-matches? forbidden format-etag-header header internal-error json-response not-found not-modified-response ok-json parse-strict-int query-first query-int read-body-text read-json-body set-cookie-header text-response unauthorized with-error-request-id with-header
           calcit.web.router :refer $ CorsConfig Route WebContext bearer-or-cookie-auth-middleware cors-middleware cron-secret-middleware require-role-middleware route-param security-headers-middleware serve-http wrap-route wrap-routes
           unionid.protocol :refer $ PageSpec page-after page-forward
+          wasi.app.assets :refer $ StaticAsset index-html-asset lookup-static-js-asset
           wasi.app.config :refer $ AppConfig load-app-config
           wasi.app.db :refer $ db-admin-summary db-complete-task db-count-users db-create-task db-find-owner-task db-find-user-by-email db-health db-insert-user db-list-tasks-page db-next-user-id db-start-task db-sweep-expired unid-client unid-error->api-error
-          wasi.app.domain :refer $ TaskRecord UserRecord UserRole admin-summary->json conflict-error expect-json-object json-opt-int json-opt-string json-req-string normalize-email parse-user-role principal->public-json role->roles-list task->json user->public-json
+          wasi.app.domain :refer $ TaskRecord UserRecord UserRole admin-summary->json conflict-error expect-json-object json-opt-int json-opt-string json-req-string normalize-email parse-user-role role->roles-list task->json user->public-json
     'wasi.app.main $ %{} 'FileEntry
       :defs $ {}
         'main! $ %{} 'CodeEntry
@@ -1724,3 +2275,1122 @@
           wasi.app.domain :refer $ TaskState normalize-email task-state->json
           wasi.app.db :refer $ unid-error->api-error
           wasi.app.http :refer $ parse-optional-worker
+          wasi.app.web-types :refer $ WebOp apply-draft-op initial-store
+    'wasi.app.web $ %{} 'FileEntry
+      :defs $ {}
+        '*store $ %{} 'CodeEntry
+          :code $ quote $ defref *store initial-store
+          :schema $ quote $ Ref AppStore
+        'bootstrap-session! $ %{} 'CodeEntry
+          :code $ quote $ defn bootstrap-session! ()
+            fn-type $ Fn (-> Unit) (:features :io :js-ffi :state)
+            load-health!
+            fetch-me! $ fn (res)
+              fn-type $ Fn
+                Result (Option AuthUser) String
+                -> Unit
+                :features :io :js-ffi :state
+              match res
+                (:err msg)
+                  do
+                    reset! *store $ -> @*store (assoc :auth-checked true)
+                      assoc :error-banner $ Some msg
+                    render-app!
+                (:ok user-opt)
+                  match user-opt
+                    (:none)
+                      do
+                        reset! *store $ -> @*store (assoc :user None) (assoc :auth-checked true)
+                        render-app!
+                    (:some user) (on-authenticated! user None)
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
+        'dispatch! $ %{} 'CodeEntry
+          :code $ quote $ defn dispatch! (op)
+            fn-type $ Fn WebOp (-> Unit) (:features :io :js-ffi :state)
+            match op
+              (:submit-auth) (handle-submit-auth!)
+              (:logout) (handle-logout!)
+              (:create-task) (handle-create-task!)
+              (:start-task task-id) (handle-start-task! task-id)
+              (:complete-task task-id) (handle-complete-task! task-id)
+              (:refresh-tasks)
+                load-tasks-page! $ :current-cursor @*store
+              (:first-page) (load-tasks-page! None)
+              (:next-page)
+                match (:next-cursor @*store)
+                  (:none) &unit
+                  (:some cur)
+                    load-tasks-page! $ Some cur
+              (:load-admin-summary) (load-admin-summary!)
+              (:refresh-health) (load-health!)
+              _ $ do
+                reset! *store $ apply-draft-op @*store op
+                render-app!
+          :schema $ quote $ Fn WebOp (-> Unit) (:features :io :js-ffi :state)
+        'handle-complete-task! $ %{} 'CodeEntry
+          :code $ quote $ defn handle-complete-task! (task-id)
+            fn-type $ Fn Number (-> Unit) (:features :io :js-ffi :state)
+            reset! *store $ -> @*store (assoc :busy true) (assoc :error-banner None)
+            render-app!
+            complete-task! task-id $ fn (res)
+              fn-type $ Fn (Result wasi.app.domain/TaskRecord String) (-> Unit) (:features :io :js-ffi :state)
+              match res
+                (:err msg) (set-error! msg)
+                (:ok updated)
+                  do
+                    reset! *store $ upsert-store-task @*store updated
+                    render-app!
+                    match (:user @*store)
+                      (:none) &unit
+                      (:some u)
+                        if (auth-user-admin? u) (load-admin-summary!) &unit
+          :schema $ quote $ Fn Number (-> Unit) (:features :io :js-ffi :state)
+        'handle-create-task! $ %{} 'CodeEntry
+          :code $ quote $ defn handle-create-task! ()
+            fn-type $ Fn (-> Unit) (:features :io :js-ffi :state)
+            let
+                st @*store
+              match
+                validate-task-title $ :task-title-draft st
+                (:err msg) (set-error! msg)
+                (:ok clean-title)
+                  do
+                    reset! *store $ -> st (assoc :busy true) (assoc :error-banner None) (assoc :notice-banner None)
+                    render-app!
+                    create-task! clean-title (:create-overdue st)
+                      fn (res)
+                        fn-type $ Fn (Result wasi.app.domain/TaskRecord String) (-> Unit) (:features :io :js-ffi :state)
+                        match res
+                          (:err msg) (set-error! msg)
+                          (:ok created)
+                            do
+                              reset! *store $ -> @*store (assoc :task-title-draft |) (assoc :create-overdue false)
+                                assoc :notice-banner $ Some $ str "|Created task #" (:id created)
+                              load-tasks-page! None
+                              match (:user @*store)
+                                (:none) &unit
+                                (:some u)
+                                  if (auth-user-admin? u) (load-admin-summary!) &unit
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
+        'handle-logout! $ %{} 'CodeEntry
+          :code $ quote $ defn handle-logout! ()
+            fn-type $ Fn (-> Unit) (:features :io :js-ffi :state)
+            reset! *store $ -> @*store (assoc :busy true) (assoc :error-banner None)
+            render-app!
+            submit-logout! $ fn (res)
+              fn-type $ Fn (Result Unit String) (-> Unit) (:features :io :js-ffi :state)
+              match res
+                (:err msg) (set-error! msg)
+                (:ok _)
+                  do
+                    reset! *store $ -> initial-store
+                      assoc :health $ :health @*store
+                      assoc :auth-checked true
+                      assoc :notice-banner $ Some "|Signed out cleanly."
+                    render-app!
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
+        'handle-start-task! $ %{} 'CodeEntry
+          :code $ quote $ defn handle-start-task! (task-id)
+            fn-type $ Fn Number (-> Unit) (:features :io :js-ffi :state)
+            reset! *store $ -> @*store (assoc :busy true) (assoc :error-banner None)
+            render-app!
+            start-task! task-id $ fn (res)
+              fn-type $ Fn (Result wasi.app.domain/TaskRecord String) (-> Unit) (:features :io :js-ffi :state)
+              match res
+                (:err msg) (set-error! msg)
+                (:ok updated)
+                  do
+                    reset! *store $ upsert-store-task @*store updated
+                    render-app!
+                    match (:user @*store)
+                      (:none) &unit
+                      (:some u)
+                        if (auth-user-admin? u) (load-admin-summary!) &unit
+          :schema $ quote $ Fn Number (-> Unit) (:features :io :js-ffi :state)
+        'handle-submit-auth! $ %{} 'CodeEntry
+          :code $ quote $ defn handle-submit-auth! ()
+            fn-type $ Fn (-> Unit) (:features :io :js-ffi :state)
+            let
+                st @*store
+              match
+                normalize-email $ :email-draft st
+                (:err msg) (set-error! msg)
+                (:ok clean-email)
+                  if
+                    <
+                      .len $ :password-draft st
+                      , 8
+                    set-error! "|password must be at least 8 characters"
+                    do
+                      reset! *store $ -> st (assoc :busy true) (assoc :error-banner None) (assoc :notice-banner None)
+                      render-app!
+                      submit-auth! (:auth-mode st) clean-email (:password-draft st)
+                        fn (res)
+                          fn-type $ Fn (Result AuthUser String) (-> Unit) (:features :io :js-ffi :state)
+                          match res
+                            (:err msg) (set-error! msg)
+                            (:ok user)
+                              on-authenticated! user $ Some $ str "|Signed in as " (:email user)
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
+        'load-admin-summary! $ %{} 'CodeEntry
+          :code $ quote $ defn load-admin-summary! ()
+            fn-type $ Fn (-> Unit) (:features :io :js-ffi :state)
+            fetch-admin-summary! $ fn (res)
+              fn-type $ Fn (Result wasi.app.domain/AdminSummary String) (-> Unit) (:features :io :js-ffi :state)
+              match res
+                (:err msg) (set-error! msg)
+                (:ok summary)
+                  do
+                    reset! *store $ -> @*store
+                      assoc :admin-summary $ Some summary
+                      assoc :busy false
+                    render-app!
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
+        'load-health! $ %{} 'CodeEntry
+          :code $ quote $ defn load-health! ()
+            fn-type $ Fn (-> Unit) (:features :io :js-ffi :state)
+            fetch-health! $ fn (res)
+              fn-type $ Fn (Result wasi.app.domain/HealthInfo String) (-> Unit) (:features :io :js-ffi :state)
+              match res
+                (:ok h)
+                  do
+                    reset! *store $ -> @*store
+                      assoc :health $ Some h
+                      assoc :health-error None
+                    render-app!
+                (:err msg)
+                  do
+                    reset! *store $ -> @*store (assoc :health None)
+                      assoc :health-error $ Some msg
+                    render-app!
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
+        'load-tasks-page! $ %{} 'CodeEntry
+          :code $ quote $ defn load-tasks-page! (cursor-opt)
+            fn-type $ Fn (Option String) (-> Unit) (:features :io :js-ffi :state)
+            reset! *store $ assoc @*store :busy true
+            render-app!
+            fetch-tasks! page-size cursor-opt $ fn (res)
+              fn-type $ Fn (Result wasi.app.domain/TaskListPage String) (-> Unit) (:features :io :js-ffi :state)
+              match res
+                (:err msg) (set-error! msg)
+                (:ok page)
+                  do
+                    reset! *store $ apply-task-page @*store cursor-opt page
+                    render-app!
+          :schema $ quote $ Fn (Option String) (-> Unit) (:features :io :js-ffi :state)
+        'main! $ %{} 'CodeEntry
+          :code $ quote $ defn main! ()
+            fn-type $ Fn (-> Unit) (:features :io :js-ffi :state)
+            render-app!
+            bootstrap-session!
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
+        'mount-target $ %{} 'CodeEntry
+          :code $ quote $ defn mount-target ()
+            fn-type $ Fn (-> DomElement) (:features :js-ffi)
+            .unwrap $ query-selector |#app
+          :schema $ quote $ Fn (-> DomElement) (:features :js-ffi)
+        'on-authenticated! $ %{} 'CodeEntry
+          :code $ quote $ defn on-authenticated! (user notice-opt)
+            fn-type $ Fn AuthUser (Option String) (-> Unit) (:features :io :js-ffi :state)
+            reset! *store $ -> @*store
+              assoc :user $ Some user
+              assoc :auth-checked true
+              assoc :password-draft |
+              assoc :busy false
+              assoc :error-banner None
+              assoc :notice-banner notice-opt
+            render-app!
+            load-tasks-page! None
+            if (auth-user-admin? user) (load-admin-summary!) &unit
+          :schema $ quote $ Fn AuthUser (Option String) (-> Unit) (:features :io :js-ffi :state)
+        'page-size $ %{} 'CodeEntry
+          :code $ quote $ def page-size 5
+          :schema $ quote Number
+        'reload! $ %{} 'CodeEntry
+          :code $ quote $ defn reload! ()
+            fn-type $ Fn (-> Unit) (:features :io :js-ffi :state)
+            clear-cache!
+            render-app!
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
+        'render-app! $ %{} 'CodeEntry
+          :code $ quote $ defn render-app! ()
+            fn-type $ Fn (-> Unit) (:features :io :js-ffi :state)
+            render-with! (mount-target)
+              fn () $ comp-app @*store
+              , dispatch!
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
+        'set-error! $ %{} 'CodeEntry
+          :code $ quote $ defn set-error! (msg)
+            fn-type $ Fn String (-> Unit) (:features :io :js-ffi :state)
+            reset! *store $ -> @*store (assoc :busy false)
+              assoc :error-banner $ Some msg
+            render-app!
+          :schema $ quote $ Fn String (-> Unit) (:features :io :js-ffi :state)
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns wasi.app.web $ :require
+          respo.core :refer $ clear-cache! render-with!
+          respo.dom :refer $ DomElement
+          respo.ffi.browser :refer $ query-selector
+          wasi.app.domain :refer $ AuthUser auth-user-admin? normalize-email validate-task-title
+          wasi.app.web-api :refer $ complete-task! create-task! fetch-admin-summary! fetch-health! fetch-me! fetch-tasks! start-task! submit-auth! submit-logout!
+          wasi.app.web-types :refer $ AppStore WebOp apply-draft-op apply-task-page initial-store upsert-store-task
+          wasi.app.web-ui :refer $ comp-app
+    'wasi.app.web-api $ %{} 'FileEntry
+      :defs $ {}
+        'ApiTextReply $ %{} 'CodeEntry
+          :code $ quote $ defstruct ApiTextReply (:status Number) (:ok? Bool) (:body String)
+          :schema $ quote StructDef
+        'FetchInit $ %{} 'CodeEntry
+          :code $ quote $ defstruct FetchInit (:method String) (:headers shared/HeadersHost) (:credentials String)
+            :body $ Option String
+          :schema $ quote StructDef
+        'HeaderPair $ %{} 'CodeEntry
+          :code $ quote $ defstruct HeaderPair (:name String) (:value String)
+          :schema $ quote StructDef
+        'WebPromiseHost $ %{} 'CodeEntry
+          :code $ quote $ deftrait WebPromiseHost
+            .then! $ Fn WebPromiseHost
+              Fn (JsNullish JsObject) (-> Unit) (:features :io :js-ffi :state)
+              -> WebPromiseHost
+            .catch! $ Fn WebPromiseHost
+              Fn (JsNullish JsObject) (-> Unit) (:features :io :js-ffi :state)
+              -> WebPromiseHost
+          :ffi $ {} (:backend :js) (:kind :external-object) (:target :browser)
+            :names $ {} (:catch! |catch) (:then! |then)
+          :schema $ quote Trait
+        'apply-headers-loop! $ %{} 'CodeEntry
+          :code $ quote $ defn apply-headers-loop! (hdrs pairs idx total)
+            fn-type $ Fn shared/HeadersHost (List HeaderPair) Number Number (-> Unit) (:features :js-ffi)
+            if (>= idx total) &unit $ match (.get pairs idx)
+              (:none) &unit
+              (:some pair)
+                do
+                  shared/headers-set! hdrs (:name pair) (:value pair)
+                  recur hdrs pairs (+ idx 1) total
+          :schema $ quote $ Fn shared/HeadersHost (List HeaderPair) Number Number (-> Unit) (:features :js-ffi)
+        'build-tasks-url $ %{} 'CodeEntry
+          :code $ quote $ defn build-tasks-url (limit cursor-opt)
+            fn-type $ Fn Number (Option String) (-> String) (:features :js-ffi)
+            let
+                params $ shared/search-params-create |
+                _ $ shared/search-params-set! params |limit $ str limit
+                _ $ match cursor-opt
+                  (:none) &unit
+                  (:some cur) (shared/search-params-set! params |cursor cur)
+              str |/api/tasks? $ shared/search-params-string params
+          :schema $ quote $ Fn Number (Option String) (-> String) (:features :js-ffi)
+        'complete-task! $ %{} 'CodeEntry
+          :code $ quote $ defn complete-task! (task-id on-done!)
+            fn-type $ Fn Number
+              Fn (Result TaskRecord String) (-> Unit) (:features :io :js-ffi :state)
+              -> Unit
+              :features :io :js-ffi :state
+            let
+                url $ str |/api/tasks/ task-id |/complete
+              fetch-same-origin! url (shared/HttpMethod :post) ([]) None $ fn (res)
+                fn-type $ Fn (Result ApiTextReply String) (-> Unit) (:features :io :js-ffi :state)
+                match res
+                  (:err msg)
+                    on-done! $ Result :err msg
+                  (:ok reply)
+                    match (parse-ok-doc reply)
+                      (:err msg)
+                        on-done! $ Result :err msg
+                      (:ok doc)
+                        on-done! $ json->task doc
+          :schema $ quote $ Fn Number
+            Fn (Result TaskRecord String) (-> Unit) (:features :io :js-ffi :state)
+            -> Unit
+            :features :io :js-ffi :state
+        'create-task! $ %{} 'CodeEntry
+          :code $ quote $ defn create-task! (title overdue? on-done!)
+            fn-type $ Fn String Bool
+              Fn (Result TaskRecord String) (-> Unit) (:features :io :js-ffi :state)
+              -> Unit
+              :features :io :js-ffi :state
+            let
+                due-jv $ if overdue?
+                  JsonValue :number $ -
+                    floor $ shared/now-ms
+                    , 1000
+                  JsonValue :null
+                payload $ .to-json $ JsonValue :object
+                  {}
+                    |title $ JsonValue :string title
+                    |due_at_ms due-jv
+                hdrs $ [] (HeaderPair :name |Content-Type :value |application/json)
+                  HeaderPair :name |Idempotency-Key :value $ str |web- $ shared/random-uuid
+              fetch-same-origin! |/api/tasks (shared/HttpMethod :post) hdrs (Some payload)
+                fn (res)
+                  fn-type $ Fn (Result ApiTextReply String) (-> Unit) (:features :io :js-ffi :state)
+                  match res
+                    (:err msg)
+                      on-done! $ Result :err msg
+                    (:ok reply)
+                      match (parse-ok-doc reply)
+                        (:err msg)
+                          on-done! $ Result :err msg
+                        (:ok doc)
+                          on-done! $ json->task doc
+          :schema $ quote $ Fn String Bool
+            Fn (Result TaskRecord String) (-> Unit) (:features :io :js-ffi :state)
+            -> Unit
+            :features :io :js-ffi :state
+        'fetch-admin-summary! $ %{} 'CodeEntry
+          :code $ quote $ defn fetch-admin-summary! (on-done!)
+            fn-type $ Fn
+              Fn (Result AdminSummary String) (-> Unit) (:features :io :js-ffi :state)
+              -> Unit
+              :features :io :js-ffi :state
+            fetch-same-origin! |/api/admin/summary (shared/HttpMethod :get) ([]) None $ fn (res)
+              fn-type $ Fn (Result ApiTextReply String) (-> Unit) (:features :io :js-ffi :state)
+              match res
+                (:err msg)
+                  on-done! $ Result :err msg
+                (:ok reply)
+                  match (parse-ok-doc reply)
+                    (:err msg)
+                      on-done! $ Result :err msg
+                    (:ok doc)
+                      on-done! $ json->admin-summary doc
+          :schema $ quote $ Fn
+            Fn (Result AdminSummary String) (-> Unit) (:features :io :js-ffi :state)
+            -> Unit
+            :features :io :js-ffi :state
+        'fetch-health! $ %{} 'CodeEntry
+          :code $ quote $ defn fetch-health! (on-done!)
+            fn-type $ Fn
+              Fn (Result HealthInfo String) (-> Unit) (:features :io :js-ffi :state)
+              -> Unit
+              :features :io :js-ffi :state
+            fetch-same-origin! |/health (shared/HttpMethod :get) ([]) None $ fn (res)
+              fn-type $ Fn (Result ApiTextReply String) (-> Unit) (:features :io :js-ffi :state)
+              match res
+                (:err msg)
+                  on-done! $ Result :err msg
+                (:ok reply)
+                  match (parse-ok-doc reply)
+                    (:err msg)
+                      on-done! $ Result :err msg
+                    (:ok doc)
+                      on-done! $ json->health-info doc
+          :schema $ quote $ Fn
+            Fn (Result HealthInfo String) (-> Unit) (:features :io :js-ffi :state)
+            -> Unit
+            :features :io :js-ffi :state
+        'fetch-me! $ %{} 'CodeEntry
+          :code $ quote $ defn fetch-me! (on-done!)
+            fn-type $ Fn
+              Fn
+                Result (Option AuthUser) String
+                -> Unit
+                :features :io :js-ffi :state
+              -> Unit
+              :features :io :js-ffi :state
+            fetch-same-origin! |/api/auth/me (shared/HttpMethod :get) ([]) None $ fn (res)
+              fn-type $ Fn (Result ApiTextReply String) (-> Unit) (:features :io :js-ffi :state)
+              match res
+                (:err msg)
+                  on-done! $ Result :err msg
+                (:ok reply)
+                  if
+                    = (:status reply) 401
+                    on-done! $ Result :ok None
+                    match (parse-ok-doc reply)
+                      (:err msg)
+                        on-done! $ Result :err msg
+                      (:ok doc)
+                        match (json->auth-user doc)
+                          (:err msg)
+                            on-done! $ Result :err msg
+                          (:ok user)
+                            on-done! $ Result :ok $ Some user
+          :schema $ quote $ Fn
+            Fn
+              Result (Option AuthUser) String
+              -> Unit
+              :features :io :js-ffi :state
+            -> Unit
+            :features :io :js-ffi :state
+        'fetch-same-origin! $ %{} 'CodeEntry
+          :code $ quote $ defn fetch-same-origin! (url method header-pairs body-opt on-done!)
+            fn-type $ Fn String shared/HttpMethod (List HeaderPair) (Option String)
+              Fn (Result ApiTextReply String) (-> Unit) (:features :io :js-ffi :state)
+              -> Unit
+              :features :io :js-ffi :state
+            let
+                hdrs $ shared/headers-create
+                _ $ apply-headers-loop! hdrs header-pairs 0 $ .len header-pairs
+                init $ to-js-dict $ FetchInit :method (shared/http-method-label method) :headers hdrs :credentials |same-origin :body body-opt
+                fail-cb! $ fn (raw-err)
+                  fn-type $ Fn (JsNullish JsObject) (-> Unit) (:features :io :js-ffi :state)
+                  on-done! $ Result :err $ :message (shared/normalize-error raw-err)
+              observe-web-promise! (js/fetch url init)
+                fn (raw-resp)
+                  fn-type $ Fn (JsNullish JsObject) (-> Unit) (:features :io :js-ffi :state)
+                  match
+                    try-js $ shared/response-host $ contract/expect-object |fetch.response raw-resp
+                    (:err msg)
+                      on-done! $ Result :err msg
+                    (:ok resp)
+                      let
+                          status $ resp :status
+                          ok? $ resp :ok?
+                        observe-web-promise! (resp .text)
+                          fn (raw-text)
+                            fn-type $ Fn (JsNullish JsObject) (-> Unit) (:features :io :js-ffi :state)
+                            match
+                              try-js $ contract/expect-string |Response.text raw-text
+                              (:err msg)
+                                on-done! $ Result :err msg
+                              (:ok body-text)
+                                on-done! $ Result :ok $ ApiTextReply :status status :ok? ok? :body body-text
+                          , fail-cb!
+                , fail-cb!
+          :schema $ quote $ Fn String shared/HttpMethod (List HeaderPair) (Option String)
+            Fn (Result ApiTextReply String) (-> Unit) (:features :io :js-ffi :state)
+            -> Unit
+            :features :io :js-ffi :state
+        'fetch-tasks! $ %{} 'CodeEntry
+          :code $ quote $ defn fetch-tasks! (limit cursor-opt on-done!)
+            fn-type $ Fn Number (Option String)
+              Fn (Result TaskListPage String) (-> Unit) (:features :io :js-ffi :state)
+              -> Unit
+              :features :io :js-ffi :state
+            let
+                url $ build-tasks-url limit cursor-opt
+              fetch-same-origin! url (shared/HttpMethod :get) ([]) None $ fn (res)
+                fn-type $ Fn (Result ApiTextReply String) (-> Unit) (:features :io :js-ffi :state)
+                match res
+                  (:err msg)
+                    on-done! $ Result :err msg
+                  (:ok reply)
+                    match (parse-ok-doc reply)
+                      (:err msg)
+                        on-done! $ Result :err msg
+                      (:ok doc)
+                        on-done! $ json->task-list-page doc
+          :schema $ quote $ Fn Number (Option String)
+            Fn (Result TaskListPage String) (-> Unit) (:features :io :js-ffi :state)
+            -> Unit
+            :features :io :js-ffi :state
+        'observe-web-promise! $ %{} 'CodeEntry
+          :code $ quote $ defn observe-web-promise! (raw ready! failed!)
+            fn-type $ Fn T
+              Fn (JsNullish JsObject) (-> Unit) (:features :io :js-ffi :state)
+              Fn (JsNullish JsObject) (-> Unit) (:features :io :js-ffi :state)
+              -> Unit
+              :generics T
+              :features :io :js-ffi :state
+            let
+                host $ js-cast (js/Promise.resolve raw) WebPromiseHost
+                handled $ host .then! ready!
+              handled .catch! failed!
+              , &unit
+          :schema $ quote $ Fn T
+            Fn (JsNullish JsObject) (-> Unit) (:features :io :js-ffi :state)
+            Fn (JsNullish JsObject) (-> Unit) (:features :io :js-ffi :state)
+            -> Unit
+            :generics T
+            :features :io :js-ffi :state
+        'parse-ok-doc $ %{} 'CodeEntry
+          :code $ quote $ defn parse-ok-doc (reply)
+            fn-type $ Fn ApiTextReply $ -> (Result JsonValue String)
+            if (:ok? reply)
+              json:parse $ :body reply
+              Result :err $ extract-api-error-message (:body reply) (:status reply)
+          :schema $ quote $ Fn ApiTextReply
+            -> $ Result JsonValue String
+        'start-task! $ %{} 'CodeEntry
+          :code $ quote $ defn start-task! (task-id on-done!)
+            fn-type $ Fn Number
+              Fn (Result TaskRecord String) (-> Unit) (:features :io :js-ffi :state)
+              -> Unit
+              :features :io :js-ffi :state
+            let
+                url $ str |/api/tasks/ task-id |/start
+                payload $ .to-json $ JsonValue :object
+                  {} $ |worker $ JsonValue :string |respo-web
+                hdrs $ [] $ HeaderPair :name |Content-Type :value |application/json
+              fetch-same-origin! url (shared/HttpMethod :post) hdrs (Some payload)
+                fn (res)
+                  fn-type $ Fn (Result ApiTextReply String) (-> Unit) (:features :io :js-ffi :state)
+                  match res
+                    (:err msg)
+                      on-done! $ Result :err msg
+                    (:ok reply)
+                      match (parse-ok-doc reply)
+                        (:err msg)
+                          on-done! $ Result :err msg
+                        (:ok doc)
+                          on-done! $ json->task doc
+          :schema $ quote $ Fn Number
+            Fn (Result TaskRecord String) (-> Unit) (:features :io :js-ffi :state)
+            -> Unit
+            :features :io :js-ffi :state
+        'submit-auth! $ %{} 'CodeEntry
+          :code $ quote $ defn submit-auth! (mode email password on-done!)
+            fn-type $ Fn AuthMode String String
+              Fn (Result AuthUser String) (-> Unit) (:features :io :js-ffi :state)
+              -> Unit
+              :features :io :js-ffi :state
+            let
+                endpoint $ match mode
+                  (:login) |/api/auth/login
+                  (:register) |/api/auth/register
+                payload $ .to-json $ JsonValue :object
+                  {}
+                    |email $ JsonValue :string email
+                    |password $ JsonValue :string password
+                hdrs $ [] $ HeaderPair :name |Content-Type :value |application/json
+              fetch-same-origin! endpoint (shared/HttpMethod :post) hdrs (Some payload)
+                fn (res)
+                  fn-type $ Fn (Result ApiTextReply String) (-> Unit) (:features :io :js-ffi :state)
+                  match res
+                    (:err msg)
+                      on-done! $ Result :err msg
+                    (:ok reply)
+                      match (parse-ok-doc reply)
+                        (:err msg)
+                          on-done! $ Result :err msg
+                        (:ok doc)
+                          on-done! $ json->auth-user doc
+          :schema $ quote $ Fn AuthMode String String
+            Fn (Result AuthUser String) (-> Unit) (:features :io :js-ffi :state)
+            -> Unit
+            :features :io :js-ffi :state
+        'submit-logout! $ %{} 'CodeEntry
+          :code $ quote $ defn submit-logout! (on-done!)
+            fn-type $ Fn
+              Fn (Result Unit String) (-> Unit) (:features :io :js-ffi :state)
+              -> Unit
+              :features :io :js-ffi :state
+            fetch-same-origin! |/api/auth/logout (shared/HttpMethod :post) ([]) None $ fn (res)
+              fn-type $ Fn (Result ApiTextReply String) (-> Unit) (:features :io :js-ffi :state)
+              match res
+                (:err msg)
+                  on-done! $ Result :err msg
+                (:ok reply)
+                  if (:ok? reply)
+                    on-done! $ Result :ok &unit
+                    on-done! $ Result :err $ extract-api-error-message (:body reply) (:status reply)
+          :schema $ quote $ Fn
+            Fn (Result Unit String) (-> Unit) (:features :io :js-ffi :state)
+            -> Unit
+            :features :io :js-ffi :state
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns wasi.app.web-api $ :require (js-ffi.contract :as contract) (js-ffi.shared :as shared)
+          wasi.app.domain :refer $ AdminSummary AuthUser HealthInfo TaskListPage TaskRecord extract-api-error-message json->admin-summary json->auth-user json->health-info json->task json->task-list-page
+          wasi.app.web-types :refer $ AuthMode
+    'wasi.app.web-types $ %{} 'FileEntry
+      :defs $ {}
+        'AppStore $ %{} 'CodeEntry
+          :code $ quote $ defstruct AppStore
+            :health $ Option HealthInfo
+            :health-error $ Option String
+            :user $ Option AuthUser
+            :auth-checked Bool
+            :auth-mode AuthMode
+            :email-draft String
+            :password-draft String
+            :task-title-draft String
+            :create-overdue Bool
+            :tasks $ List TaskRecord
+            :current-cursor $ Option String
+            :next-cursor $ Option String
+            :has-more Bool
+            :admin-summary $ Option AdminSummary
+            :busy Bool
+            :error-banner $ Option String
+            :notice-banner $ Option String
+          :schema $ quote StructDef
+        'AuthMode $ %{} 'CodeEntry
+          :code $ quote $ defenum AuthMode (:login) (:register)
+          :schema $ quote EnumDef
+        'WebOp $ %{} 'CodeEntry
+          :code $ quote $ defenum WebOp (:set-auth-mode AuthMode) (:set-email String) (:set-password String) (:submit-auth) (:logout) (:set-task-title String) (:toggle-overdue) (:create-task) (:start-task Number) (:complete-task Number) (:refresh-tasks) (:first-page) (:next-page) (:load-admin-summary) (:refresh-health) (:dismiss-banner)
+          :schema $ quote EnumDef
+        'apply-draft-op $ %{} 'CodeEntry
+          :code $ quote $ defn apply-draft-op (store op)
+            fn-type $ Fn AppStore WebOp $ -> AppStore
+            match op
+              (:set-auth-mode mode)
+                -> store (assoc :auth-mode mode) (assoc :error-banner None) (assoc :notice-banner None)
+              (:set-email email) (assoc store :email-draft email)
+              (:set-password pw) (assoc store :password-draft pw)
+              (:set-task-title title) (assoc store :task-title-draft title)
+              (:toggle-overdue)
+                assoc store :create-overdue $ not $ :create-overdue store
+              (:dismiss-banner)
+                -> store (assoc :error-banner None) (assoc :notice-banner None)
+              _ store
+          :schema $ quote $ Fn AppStore WebOp (-> AppStore)
+          :tests $ [] $ %{} 'TestEntry (:name |draft-transitions)
+            :code $ quote $ let
+                s1 $ wasi.app.web-types/apply-draft-op wasi.app.web-types/initial-store $ wasi.app.web-types/WebOp :set-email |alice@example.com
+                s2 $ wasi.app.web-types/apply-draft-op s1 $ wasi.app.web-types/WebOp :toggle-overdue
+              assert= |alice@example.com $ :email-draft s2
+              assert= true $ :create-overdue s2
+            :tags $ #{} :pure
+        'apply-task-page $ %{} 'CodeEntry
+          :code $ quote $ defn apply-task-page (store cursor-used page)
+            fn-type $ Fn AppStore (Option String) TaskListPage $ -> AppStore
+            -> store
+              assoc :tasks $ :items page
+              assoc :current-cursor cursor-used
+              assoc :next-cursor $ :next-cursor page
+              assoc :has-more $ :has-more page
+              assoc :busy false
+              assoc :error-banner None
+          :schema $ quote $ Fn AppStore (Option String) TaskListPage (-> AppStore)
+        'initial-store $ %{} 'CodeEntry
+          :code $ quote $ def initial-store
+            AppStore :health None :health-error None :user None :auth-checked false :auth-mode (AuthMode :login) :email-draft | :password-draft | :task-title-draft | :create-overdue false :tasks ([]) :current-cursor None :next-cursor None :has-more false :admin-summary None :busy false :error-banner None :notice-banner None
+          :schema $ quote AppStore
+        'replace-task-in-list $ %{} 'CodeEntry
+          :code $ quote $ defn replace-task-in-list (xs idx total updated acc)
+            fn-type $ Fn (List TaskRecord) Number Number TaskRecord (List TaskRecord)
+              -> $ List TaskRecord
+            if (>= idx total) acc $ match (.get xs idx)
+              (:none) acc
+              (:some item)
+                let
+                    next-item $ if
+                      = (:id item) (:id updated)
+                      , updated item
+                  recur xs (+ idx 1) total updated $ .append acc next-item
+          :schema $ quote $ Fn (List TaskRecord) Number Number TaskRecord (List TaskRecord)
+            -> $ List TaskRecord
+        'upsert-store-task $ %{} 'CodeEntry
+          :code $ quote $ defn upsert-store-task (store updated)
+            fn-type $ Fn AppStore TaskRecord $ -> AppStore
+            let
+                xs $ :tasks store
+                replaced $ replace-task-in-list xs 0 (.len xs) updated $ []
+              -> store (assoc :tasks replaced) (assoc :busy false) (assoc :error-banner None)
+          :schema $ quote $ Fn AppStore TaskRecord (-> AppStore)
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns wasi.app.web-types $ :require
+          wasi.app.domain :refer $ AdminSummary AuthUser HealthInfo TaskListPage TaskRecord
+    'wasi.app.web-ui $ %{} 'FileEntry
+      :defs $ {}
+        'build-task-rows-loop $ %{} 'CodeEntry
+          :code $ quote $ defn build-task-rows-loop (xs busy? idx total acc)
+            fn-type $ Fn (List TaskRecord) Bool Number Number (List ChildPair)
+              -> $ List ChildPair
+            if (>= idx total) acc $ match (.get xs idx)
+              (:none) acc
+              (:some t)
+                recur xs busy? (+ idx 1) total $ .append acc $ comp-task-row t busy?
+          :schema $ quote $ Fn (List TaskRecord) Bool Number Number (List ChildPair)
+            -> $ List ChildPair
+        'comp-admin-card $ %{} 'CodeEntry
+          :code $ quote $ defn comp-admin-card (store)
+            fn-type $ Fn AppStore $ -> Element
+            div
+              {} $ :class-name |card
+              div
+                {} $ :class-name |row-wrap
+                span
+                  {} $ :class-name |card-title
+                  <> "|Admin Summary (RBAC role = admin)"
+                button
+                  {} (:class-name |btn)
+                    :disabled $ :busy store
+                    :on-click $ fn (_e d!)
+                      fn-type $ Fn RespoEvent
+                        Fn WebOp (-> Unit) (:features :io :state)
+                        -> Unit
+                        :features :io :state
+                      d! $ WebOp :load-admin-summary
+                  <> "|Refresh Summary"
+              match (:admin-summary store)
+                (:none)
+                  div
+                    {} $ :class-name |muted
+                    <> "|Click Refresh Summary to query /api/admin/summary."
+                (:some s)
+                  div
+                    {} $ :class-name |stat-grid
+                    comp-stat-box "|Total Users" $ :users-total s
+                    comp-stat-box |Pending $ :tasks-pending s
+                    comp-stat-box |Running $ :tasks-running s
+                    comp-stat-box |Done $ :tasks-done s
+                    comp-stat-box |Expired $ :tasks-expired s
+                    comp-stat-box "|Cron Runs" $ :cron-runs-total s
+                    comp-stat-box "|Cron Swept" $ :cron-swept-total s
+          :schema $ quote $ Fn AppStore (-> Element)
+        'comp-app $ %{} 'CodeEntry
+          :code $ quote $ defcomp comp-app (store)
+            div
+              {} $ :class-name |app-shell
+              comp-header store
+              comp-banners store
+              match (:user store)
+                (:none)
+                  if (:auth-checked store) (comp-auth-panel store)
+                    div
+                      {} $ :class-name |card
+                      span
+                        {} $ :class-name |muted
+                        <> "|Restoring HttpOnly session cookie..."
+                (:some user)
+                  div
+                    {} $ :class-name |task-list
+                    comp-tasks-workspace store
+                    if (auth-user-admin? user)
+                      Some $ comp-admin-card store
+                      , None
+          :schema $ quote $ Fn AppStore (-> Component) (:features :js-ffi)
+        'comp-auth-panel $ %{} 'CodeEntry
+          :code $ quote $ defn comp-auth-panel (store)
+            fn-type $ Fn AppStore (-> Element) (:features :js-ffi)
+            let
+                is-login? $ match (:auth-mode store)
+                  (:login) true
+                  (:register) false
+                login-btn-cls $ if is-login? "|btn btn-active" |btn
+                reg-btn-cls $ if is-login? |btn "|btn btn-active"
+                submit-label $ if is-login? "|Sign In" "|Create Account"
+              div
+                {} $ :class-name |card
+                div
+                  {} $ :class-name |row-wrap
+                  span
+                    {} $ :class-name |card-title
+                    <> "|Session Authentication"
+                  span
+                    {} $ :class-name |muted
+                    <> "|Argon2id + ChaCha20-Poly1305 HttpOnly Cookie sid"
+                div
+                  {} $ :class-name |row-wrap
+                  button
+                    {} (:class-name login-btn-cls)
+                      :disabled $ :busy store
+                      :on-click $ fn (_e d!)
+                        fn-type $ Fn RespoEvent
+                          Fn WebOp (-> Unit) (:features :io :state)
+                          -> Unit
+                          :features :io :state
+                        d! $ WebOp :set-auth-mode $ AuthMode :login
+                    <> |Login
+                  button
+                    {} (:class-name reg-btn-cls)
+                      :disabled $ :busy store
+                      :on-click $ fn (_e d!)
+                        fn-type $ Fn RespoEvent
+                          Fn WebOp (-> Unit) (:features :io :state)
+                          -> Unit
+                          :features :io :state
+                        d! $ WebOp :set-auth-mode $ AuthMode :register
+                    <> |Register
+                div
+                  {} $ :class-name |row-wrap
+                  input $ {} (:class-name "|input input-grow") (:type |email) (:placeholder "|Email (e.g. alice@example.com)")
+                    :value $ :email-draft store
+                    :on-input $ fn (e d!)
+                      fn-type $ Fn RespoEvent
+                        Fn WebOp (-> Unit) (:features :io :state)
+                        -> Unit
+                        :features :io :js-ffi :state
+                      d! $ WebOp :set-email $ read-event-value e
+                  input $ {} (:class-name "|input input-grow") (:type |password) (:placeholder "|Password (min 8 characters)")
+                    :value $ :password-draft store
+                    :on-input $ fn (e d!)
+                      fn-type $ Fn RespoEvent
+                        Fn WebOp (-> Unit) (:features :io :state)
+                        -> Unit
+                        :features :io :js-ffi :state
+                      d! $ WebOp :set-password $ read-event-value e
+                  button
+                    {} (:class-name "|btn btn-primary")
+                      :disabled $ :busy store
+                      :on-click $ fn (_e d!)
+                        fn-type $ Fn RespoEvent
+                          Fn WebOp (-> Unit) (:features :io :state)
+                          -> Unit
+                          :features :io :state
+                        d! $ WebOp :submit-auth
+                    <> submit-label
+          :schema $ quote $ Fn AppStore (-> Element) (:features :js-ffi)
+        'comp-banners $ %{} 'CodeEntry
+          :code $ quote $ defn comp-banners (store)
+            fn-type $ Fn AppStore $ -> (Option Element)
+            match (:error-banner store)
+              (:some err-msg)
+                Some $ div
+                  {} $ :class-name "|banner banner-err"
+                  span ({}) (<> err-msg)
+                  button
+                    {} (:class-name |btn)
+                      :on-click $ fn (_e d!)
+                        fn-type $ Fn RespoEvent
+                          Fn WebOp (-> Unit) (:features :io :state)
+                          -> Unit
+                          :features :io :state
+                        d! $ WebOp :dismiss-banner
+                    <> |Dismiss
+              (:none)
+                match (:notice-banner store)
+                  (:none) None
+                  (:some ok-msg)
+                    Some $ div
+                      {} $ :class-name "|banner banner-ok"
+                      span ({}) (<> ok-msg)
+                      button
+                        {} (:class-name |btn)
+                          :on-click $ fn (_e d!)
+                            fn-type $ Fn RespoEvent
+                              Fn WebOp (-> Unit) (:features :io :state)
+                              -> Unit
+                              :features :io :state
+                            d! $ WebOp :dismiss-banner
+                        <> |Dismiss
+          :schema $ quote $ Fn AppStore
+            -> $ Option Element
+        'comp-header $ %{} 'CodeEntry
+          :code $ quote $ defn comp-header (store)
+            fn-type $ Fn AppStore $ -> Element
+            let
+                db-pill $ match (:health store)
+                  (:some h)
+                    if (:db-ok h)
+                      span
+                        {} $ :class-name "|pill pill-ok"
+                        <> $ str "|DB Ready · " $ :timestamp-rfc3339 h
+                      span
+                        {} $ :class-name "|pill pill-offline"
+                        <> "|DB Degraded"
+                  (:none)
+                    span
+                      {} $ :class-name "|pill pill-offline"
+                      <> $ match (:health-error store)
+                        (:some _err) |Offline
+                        (:none) "|Checking DB..."
+                user-controls $ match (:user store)
+                  (:none)
+                    span
+                      {} $ :class-name |muted
+                      <> "|Guest session"
+                  (:some u)
+                    div
+                      {} $ :class-name |row-wrap
+                      span
+                        {} $ :class-name |code-mono
+                        <> $ :email u
+                      span
+                        {} $ :class-name "|pill pill-role"
+                        <> $ :role u
+                      button
+                        {} (:class-name "|btn btn-danger")
+                          :disabled $ :busy store
+                          :on-click $ fn (_e d!)
+                            fn-type $ Fn RespoEvent
+                              Fn WebOp (-> Unit) (:features :io :state)
+                              -> Unit
+                              :features :io :state
+                            d! $ WebOp :logout
+                        <> |Logout
+              div
+                {} $ :class-name |topbar
+                div ({})
+                  div
+                    {} $ :class-name |brand-title
+                    <> |wasi-web-workflow
+                  div
+                    {} $ :class-name |brand-sub
+                    <> "|Pure-Calcit Isomorphic SPA · Respo ESM + WASI HTTP 0.2 + Unionid ADT"
+                div
+                  {} $ :class-name |row-wrap
+                  , db-pill
+                    button
+                      {} (:class-name |btn)
+                        :disabled $ :busy store
+                        :on-click $ fn (_e d!)
+                          fn-type $ Fn RespoEvent
+                            Fn WebOp (-> Unit) (:features :io :state)
+                            -> Unit
+                            :features :io :state
+                          d! $ WebOp :refresh-health
+                      <> "|Check Health"
+                    , user-controls
+          :schema $ quote $ Fn AppStore (-> Element)
+        'comp-stat-box $ %{} 'CodeEntry
+          :code $ quote $ defn comp-stat-box (label val)
+            fn-type $ Fn String Number $ -> Element
+            div
+              {} $ :class-name |stat-box
+              div
+                {} $ :class-name |muted
+                <> label
+              div
+                {} $ :class-name |stat-val
+                <> $ str val
+          :schema $ quote $ Fn String Number (-> Element)
+        'comp-task-row $ %{} 'CodeEntry
+          :code $ quote $ defn comp-task-row (task busy?)
+            fn-type $ Fn TaskRecord Bool $ -> ChildPair
+            let
+                task-id $ :id task
+                st $ :state task
+                action-btn $ match st
+                  (:pending)
+                    Some $ button
+                      {} (:class-name "|btn btn-primary") (:disabled busy?)
+                        :on-click $ fn (_e d!)
+                          fn-type $ Fn RespoEvent
+                            Fn WebOp (-> Unit) (:features :io :state)
+                            -> Unit
+                            :features :io :state
+                          d! $ WebOp :start-task task-id
+                      <> "|Start Task"
+                  (:running _attempt _worker)
+                    Some $ button
+                      {} (:class-name "|btn btn-primary") (:disabled busy?)
+                        :on-click $ fn (_e d!)
+                          fn-type $ Fn RespoEvent
+                            Fn WebOp (-> Unit) (:features :io :state)
+                            -> Unit
+                            :features :io :state
+                          d! $ WebOp :complete-task task-id
+                      <> |Complete
+                  (:done _ms) None
+                  (:expired _ms) None
+                due-note $ match (:due-at-ms task)
+                  (:none) None
+                  (:some due-ms)
+                    Some $ span
+                      {} $ :class-name "|muted code-mono"
+                      <> $ str "|due: " due-ms |ms
+              keyed-element (str task-id)
+                div
+                  {} $ :class-name |task-item
+                  div ({})
+                    div
+                      {} $ :class-name |task-title
+                      <> $ str |# task-id "| · " $ :title task
+                    div
+                      {} $ :class-name |row-wrap
+                      span
+                        {} $ :class-name $ state-pill-class st
+                        <> $ task-state-label st
+                      , due-note
+                  div
+                    {} $ :class-name |row-wrap
+                    , action-btn
+          :schema $ quote $ Fn TaskRecord Bool (-> ChildPair)
+        'comp-tasks-workspace $ %{} 'CodeEntry
+          :code $ quote $ defn comp-tasks-workspace (store)
+            fn-type $ Fn AppStore (-> Element) (:features :js-ffi)
+            let
+                overdue-cls $ if (:create-overdue store) "|btn btn-active" |btn
+                overdue-label $ if (:create-overdue store) "|Overdue ON (due = now - 1s)" "|Create as overdue (test Cron sweep)"
+                tasks $ :tasks store
+                rows $ build-task-rows-loop tasks (:busy store) 0 (.len tasks) ([])
+                next-disabled? $ or (:busy store)
+                  not $ :has-more store
+                first-disabled? $ or (:busy store)
+                  .none? $ :current-cursor store
+              div
+                {} $ :class-name |card
+                div
+                  {} $ :class-name |row-wrap
+                  span
+                    {} $ :class-name |card-title
+                    <> "|Tasks Workspace (ADT State Machine)"
+                  span
+                    {} $ :class-name |muted
+                    <> "|Idempotent writes + Unionid keyset cursor pagination"
+                div
+                  {} $ :class-name |row-wrap
+                  input $ {} (:class-name "|input input-grow") (:type |text) (:placeholder "|New task title (1..200 chars)")
+                    :value $ :task-title-draft store
+                    :on-input $ fn (e d!)
+                      fn-type $ Fn RespoEvent
+                        Fn WebOp (-> Unit) (:features :io :state)
+                        -> Unit
+                        :features :io :js-ffi :state
+                      d! $ WebOp :set-task-title $ read-event-value e
+                  button
+                    {} (:class-name overdue-cls)
+                      :disabled $ :busy store
+                      :on-click $ fn (_e d!)
+                        fn-type $ Fn RespoEvent
+                          Fn WebOp (-> Unit) (:features :io :state)
+                          -> Unit
+                          :features :io :state
+                        d! $ WebOp :toggle-overdue
+                    <> overdue-label
+                  button
+                    {} (:class-name "|btn btn-primary")
+                      :disabled $ :busy store
+                      :on-click $ fn (_e d!)
+                        fn-type $ Fn RespoEvent
+                          Fn WebOp (-> Unit) (:features :io :state)
+                          -> Unit
+                          :features :io :state
+                        d! $ WebOp :create-task
+                    <> "|Add Task"
+                if (.empty? tasks)
+                  div
+                    {} $ :class-name |muted
+                    <> "|No tasks on this page yet. Create one above."
+                  keyed->
+                    {} $ :class-name |task-list
+                    , rows
+                div
+                  {} $ :class-name |row-wrap
+                  button
+                    {} (:class-name |btn)
+                      :disabled $ :busy store
+                      :on-click $ fn (_e d!)
+                        fn-type $ Fn RespoEvent
+                          Fn WebOp (-> Unit) (:features :io :state)
+                          -> Unit
+                          :features :io :state
+                        d! $ WebOp :refresh-tasks
+                    <> |Refresh
+                  button
+                    {} (:class-name |btn) (:disabled first-disabled?)
+                      :on-click $ fn (_e d!)
+                        fn-type $ Fn RespoEvent
+                          Fn WebOp (-> Unit) (:features :io :state)
+                          -> Unit
+                          :features :io :state
+                        d! $ WebOp :first-page
+                    <> "|First Page"
+                  button
+                    {} (:class-name |btn) (:disabled next-disabled?)
+                      :on-click $ fn (_e d!)
+                        fn-type $ Fn RespoEvent
+                          Fn WebOp (-> Unit) (:features :io :state)
+                          -> Unit
+                          :features :io :state
+                        d! $ WebOp :next-page
+                    <> "|Next Page ->"
+          :schema $ quote $ Fn AppStore (-> Element) (:features :js-ffi)
+        'read-event-value $ %{} 'CodeEntry
+          :code $ quote $ defn read-event-value (e)
+            fn-type $ Fn RespoEvent (-> String) (:features :js-ffi)
+            let
+                dom-ev $ :event e
+              match
+                js-nullish->option $ dom-ev :target
+                (:none) |
+                (:some target) (target :value)
+          :schema $ quote $ Fn RespoEvent (-> String) (:features :js-ffi)
+        'state-pill-class $ %{} 'CodeEntry
+          :code $ quote $ defn state-pill-class (st)
+            fn-type $ Fn TaskState $ -> String
+            match st
+              (:pending) "|pill pill-pending"
+              (:running _attempt _worker) "|pill pill-running"
+              (:done _ms) "|pill pill-done"
+              (:expired _ms) "|pill pill-expired"
+          :schema $ quote $ Fn TaskState (-> String)
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns wasi.app.web-ui $ :require
+          respo.core :refer $ <> button defcomp div input keyed-> keyed-element span
+          respo.schema :refer $ ChildPair Component Element RespoEvent
+          wasi.app.domain :refer $ AdminSummary AuthUser HealthInfo TaskRecord TaskState auth-user-admin? task-state-label
+          wasi.app.web-types :refer $ AppStore AuthMode WebOp
