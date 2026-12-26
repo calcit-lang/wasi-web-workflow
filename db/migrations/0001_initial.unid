@@ -1,0 +1,54 @@
+migration m0001_initial {
+  add enum TaskState {
+    Pending
+    Running {
+      attempt: int
+      worker: text
+    }
+    Done {
+      completed_at_ms: int
+    }
+    Expired {
+      expired_at_ms: int
+    }
+  }
+  add struct User {
+    id: int
+    email: text
+    password_hash: text
+    role: text
+    created_at_ms: int
+  }
+  add struct Task {
+    id: int
+    owner_email: text
+    title: text
+    state: TaskState
+    due_at_ms: Option<int> = None
+    created_at_ms: int
+  }
+  add struct CronRun {
+    run_key: text
+    swept_count: int
+    ran_at_ms: int
+  }
+  add struct IdempotencySlot {
+    slot_key: text
+    entity_id: int
+    created_at_ms: int
+  }
+  add table users: User {
+    key id
+  }
+  add unique index users.email
+  add table tasks: Task {
+    key id
+  }
+  add index tasks.owner_email
+  add table cron_runs: CronRun {
+    key run_key
+  }
+  add table idempotency_slots: IdempotencySlot {
+    key slot_key
+  }
+}

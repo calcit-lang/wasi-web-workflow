@@ -1,0 +1,6 @@
+build/
+data/
+.spin/
+.calcit/
+*.wasm
+.DS_Store

@@ -1,0 +1,14 @@
+update tasks
+filter match state {
+  Pending => true
+  _ => false
+}
+filter match due_at_ms {
+  Some(due) => due <= $now_ms
+  None => false
+}
+set state = match state {
+  Pending => Expired {expired_at_ms: $now_ms}
+  current => current
+}
+returning id

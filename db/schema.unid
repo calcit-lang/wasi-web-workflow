@@ -1,0 +1,62 @@
+enum TaskState {
+  Pending
+  Running {
+    attempt: int
+    worker: text
+  }
+  Done {
+    completed_at_ms: int
+  }
+  Expired {
+    expired_at_ms: int
+  }
+}
+
+struct User {
+  id: int
+  email: text
+  password_hash: text
+  role: text
+  created_at_ms: int
+}
+
+struct Task {
+  id: int
+  owner_email: text
+  title: text
+  state: TaskState
+  due_at_ms: Option<int> = None
+  created_at_ms: int
+}
+
+struct CronRun {
+  run_key: text
+  swept_count: int
+  ran_at_ms: int
+}
+
+struct IdempotencySlot {
+  slot_key: text
+  entity_id: int
+  created_at_ms: int
+}
+
+table users: User {
+  key id
+}
+
+table tasks: Task {
+  key id
+}
+
+table cron_runs: CronRun {
+  key run_key
+}
+
+table idempotency_slots: IdempotencySlot {
+  key slot_key
+}
+
+create unique index users (email)
+
+create index tasks (owner_email)

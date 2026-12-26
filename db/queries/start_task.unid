@@ -1,0 +1,13 @@
+update tasks
+filter id == $id && owner_email == $owner
+filter match state {
+  Pending => true
+  Running {..} => true
+  _ => false
+}
+set state = match state {
+  Pending => Running {attempt: 1, worker: $worker}
+  Running {attempt, ..} => Running {attempt: attempt + 1, worker: $worker}
+  current => current
+}
+returning

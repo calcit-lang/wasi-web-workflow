@@ -1,0 +1,5 @@
+from cron_runs
+aggregate {
+  runs = count
+  swept = sum swept_count
+}

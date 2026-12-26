@@ -1,0 +1,11 @@
+update tasks
+filter id == $id && owner_email == $owner
+filter match state {
+  Running {..} => true
+  _ => false
+}
+set state = match state {
+  Running {..} => Done {completed_at_ms: $now_ms}
+  current => current
+}
+returning

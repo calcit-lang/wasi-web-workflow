@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  check-static-and-wasi:
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4.2.2
+
+      - name: Verify Snapshot format, static types, unit tests, and WASI HTTP component build
+        run: |
+          bash scripts/link-local-modules.sh
+          calcit calcit.cirru edit format
+          git diff --exit-code -- calcit.cirru
+          calcit calcit.cirru --check-only --all-defs --include-tests --deny-migration-warnings --summary-only
+          calcit --entry http calcit.cirru --check-only
+          COV_JSON="$(calcit calcit.cirru analyze weak-types --only coverage --summary-only --format json)"
+          python3 -c '
+          import json, sys
+          levels = json.loads(sys.argv[1])["data"]["summary"]["levels"]
+          assert levels["partial"] == 0 and levels["none"] == 0 and levels["full"] > 0, levels
+          ' "$COV_JSON"
+          calcit calcit.cirru test --tag pure --require-match
+          calcit calcit.cirru docs check-md README.md --dep ./ --failures-only
+          mkdir -p build
+          calcit calcit.cirru wasi --entry http --world http --output build/app.wasm
+
+      - name: Run full live E2E verification when unionid, spin, and wasmtime are installed
+        run: |
+          if command -v unionid >/dev/null 2>&1 && command -v spin >/dev/null 2>&1 && command -v wasmtime >/dev/null 2>&1; then
+            bash scripts/verify-e2e-macos.sh
+          else
+            echo "Skipping live multi-binary E2E (install unionid, spin, and wasmtime on runner to execute)"
+          fi

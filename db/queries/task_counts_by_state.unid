@@ -1,0 +1,13 @@
+from tasks
+derive state_tag = match state {
+  Pending => "pending"
+  Running {..} => "running"
+  Done {..} => "done"
+  Expired {..} => "expired"
+}
+group state_tag {
+  aggregate {
+    total = count
+  }
+}
+sort state_tag

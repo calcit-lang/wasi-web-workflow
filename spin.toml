@@ -1,0 +1,18 @@
+spin_manifest_version = 2
+
+[application]
+name = "wasi-web-workflow"
+version = "0.1.0"
+description = "Calcit WASI HTTP 0.2 + Auth + Cron + Unionid ADT reference backend"
+
+[variables]
+unionid_url = { default = "http://127.0.0.1:7879" }
+
+[[trigger.http]]
+route = "/..."
+component = "api"
+
+[component.api]
+source = "build/app.wasm"
+allowed_outbound_hosts = ["http://127.0.0.1:7879", "{{ unionid_url }}"]
+environment = { APP_ENV = "dev", CALCIT_HTTP_UPSTREAMS = "unionid=http://127.0.0.1:7879", UNIONID_AUTH_TOKEN = "wasi-workflow-dev-unionid-token-2026", APP_JWT_SECRET = "wasi-workflow-dev-jwt-hs256-secret-key-2026!", APP_COOKIE_KEY_HEX = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", APP_CRON_SECRET = "wasi-workflow-dev-cron-secret-2026", APP_BOOTSTRAP_ADMIN_SECRET = "wasi-workflow-dev-bootstrap-admin-2026" }
