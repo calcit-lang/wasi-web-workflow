@@ -19,16 +19,16 @@
       :reference |0.20.25
       :repository |Respo/respo.calcit
       :dependencies $ {} $ |calcit-lang/js-ffi |0.2.55
-    |calcit-lang/calcit.std $ {} (:commit |85028b64730341563923db7126b02424116cbc69)
+    |calcit-lang/calcit.std $ {} (:commit |c35f7431edea90e2117a65b528349dda36665150)
       :ref-kind :tag
-      :reference |0.7.0
+      :reference |0.8.0
       :repository |calcit-lang/calcit.std
       :dependencies $ {}
-    |calcit-lang/calcit.web $ {} (:commit |6ff490fee034eac5c1346e5b27f82119af778d54)
+    |calcit-lang/calcit.web $ {} (:commit |603f5eb7b9df620b6026149b17450cd667295eff)
       :ref-kind :tag
-      :reference |0.1.0
+      :reference |0.2.0
       :repository |calcit-lang/calcit.web
-      :dependencies $ {} $ |calcit-lang/calcit.std |0.7.0
+      :dependencies $ {} $ |calcit-lang/calcit.std |0.8.0
     |calcit-lang/js-ffi $ {} (:commit |1923a2f853579ddaeb87caa48cbf71a2c8406b3f)
       :ref-kind :tag
       :reference |0.2.55

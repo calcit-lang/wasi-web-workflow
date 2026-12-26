@@ -1615,6 +1615,7 @@
                 authed-routes $ wrap-routes ([] auth-mw)
                   []
                     Route :method (HttpMethod :get) :pattern |/api/auth/me :handler $ make-me-handler cfg
+                    Route :method (HttpMethod :get) :pattern |/api/events/stream :handler $ make-events-stream-handler cfg
                     Route :method (HttpMethod :post) :pattern |/api/tasks :handler $ make-create-task-handler cfg
                     Route :method (HttpMethod :get) :pattern |/api/tasks :handler $ make-list-tasks-handler cfg
                     Route :method (HttpMethod :post) :pattern |/api/tasks/:id/start :handler $ make-start-task-handler cfg
@@ -1626,6 +1627,46 @@
               .concat public-routes authed-routes admin-routes cron-routes
           :schema $ quote $ Fn AppConfig
             -> $ List Route
+        'build-sse-connected-event $ %{} 'CodeEntry
+          :code $ quote $ defn build-sse-connected-event (event-id req-id principal)
+            fn-type $ Fn String String AuthPrincipal $ -> SseEvent
+            let
+                roles-jv $ .map (:roles principal)
+                  fn (r)
+                    fn-type $ Fn String $ -> JsonValue
+                    JsonValue :string r
+                primary-role $ .unwrap-or
+                  .get (:roles principal) 0
+                  , |user
+                payload $ JsonValue :object $ {}
+                  |ok $ JsonValue :bool true
+                  |request_id $ JsonValue :string req-id
+                  |subject $ JsonValue :string $ :subject principal
+                  |role $ JsonValue :string primary-role
+                  |roles $ JsonValue :array roles-jv
+              sse-event (Some |connected) (Some event-id)
+                Some $ assert-type 5000 UInt32
+                .to-json payload
+          :schema $ quote $ Fn String String AuthPrincipal (-> SseEvent)
+        'build-sse-tasks-snapshot-event $ %{} 'CodeEntry
+          :code $ quote $ defn build-sse-tasks-snapshot-event (event-id req-id subject page-res)
+            fn-type $ Fn String String String TaskPageResult $ -> SseEvent
+            let
+                items-jv $ .map (:items page-res)
+                  fn (t) (task->json t)
+                pg $ :page page-res
+                next-cur-jv $ match (:next-cursor pg)
+                  (:none) (JsonValue :null)
+                  (:some cur) (JsonValue :string cur)
+                payload $ JsonValue :object $ {}
+                  |ok $ JsonValue :bool true
+                  |request_id $ JsonValue :string req-id
+                  |subject $ JsonValue :string subject
+                  |items $ JsonValue :array items-jv
+                  |next_cursor next-cur-jv
+                  |has_more $ JsonValue :bool $ :has-more pg
+              sse-event (Some |tasks-snapshot) (Some event-id) None $ .to-json payload
+          :schema $ quote $ Fn String String String TaskPageResult (-> SseEvent)
         'ctx-bad-request $ %{} 'CodeEntry
           :code $ quote $ defn ctx-bad-request (ctx msg)
             fn-type $ Fn WebContext String $ -> HttpResponse
@@ -1831,6 +1872,50 @@
                       |run_key $ JsonValue :string $ :run-key res
                       |swept $ JsonValue :number $ :swept res
                       |replayed $ JsonValue :bool $ :replayed res
+          :schema $ quote $ Fn AppConfig
+            -> $ Fn WebContext (-> HttpResponse) (:features :io)
+        'make-events-stream-handler $ %{} 'CodeEntry
+          :code $ quote $ defn make-events-stream-handler (cfg)
+            fn-type $ Fn AppConfig $ ->
+              Fn WebContext (-> HttpResponse) (:features :io)
+            fn (ctx)
+              fn-type $ Fn WebContext (-> HttpResponse) (:features :io)
+              match (:principal ctx)
+                (:none) (ctx-unauthorized ctx "|authentication required")
+                (:some principal)
+                  match (parse-task-page-spec ctx)
+                    (:err msg) (ctx-bad-request ctx msg)
+                    (:ok spec)
+                      let
+                          req-id $ :request-id ctx
+                          extra-headers $ [] (make-header |X-Request-Id req-id) (make-header |X-Content-Type-Options |nosniff) (make-header |X-Frame-Options |DENY)
+                          stream-res $ sse-stream-response! extra-headers $ fn (writer)
+                            fn-type $ Fn HttpStreamWriter
+                              -> $ Result Unit String
+                              :features :io
+                            let
+                                connected-ev $ build-sse-connected-event (uuid-v7!) req-id principal
+                              match (sse-write-event! writer connected-ev)
+                                (:err err) (Result :err err)
+                                (:ok _)
+                                  match
+                                    db-list-tasks-page (unid-client cfg) req-id (:subject principal) spec
+                                    (:err err)
+                                      let
+                                          api-err $ unid-error->api-error err req-id
+                                          err-payload $ JsonValue :object $ {}
+                                            |ok $ JsonValue :bool false
+                                            |request_id $ JsonValue :string req-id
+                                            |code $ JsonValue :string $ :code api-err
+                                            |message $ JsonValue :string $ :message api-err
+                                        sse-write-event! writer $ sse-named |error $ .to-json err-payload
+                                    (:ok page-res)
+                                      let
+                                          snapshot-ev $ build-sse-tasks-snapshot-event (uuid-v7!) req-id (:subject principal) page-res
+                                        sse-write-event! writer snapshot-ev
+                        match stream-res
+                          (:ok resp) resp
+                          (:err msg) (ctx-internal-error ctx msg)
           :schema $ quote $ Fn AppConfig
             -> $ Fn WebContext (-> HttpResponse) (:features :io)
         'make-health-handler $ %{} 'CodeEntry
@@ -2238,18 +2323,61 @@
               not $ :dev-mode cfg
               , :same-site $ SameSite :lax
           :schema $ quote $ Fn AppConfig (-> CookieSpec)
+        'stream-sse-snapshot-frames! $ %{} 'CodeEntry
+          :code $ quote $ defn stream-sse-snapshot-frames! (extra-headers connected-ev snapshot-ev)
+            fn-type $ Fn (List HttpHeader) SseEvent SseEvent $ -> (Result HttpResponse String)
+            sse-stream-response! extra-headers $ fn (writer)
+              fn-type $ Fn HttpStreamWriter $ -> (Result Unit String)
+              match (sse-write-event! writer connected-ev)
+                (:err err) (Result :err err)
+                (:ok _) (sse-write-event! writer snapshot-ev)
+          :schema $ quote $ Fn (List HttpHeader) SseEvent SseEvent
+            -> $ Result HttpResponse String
+          :tests $ [] $ %{} 'TestEntry (:name |connected-and-tasks-snapshot-frames)
+            :code $ quote $ let
+                principal $ calcit.web.auth/AuthPrincipal :subject |alice@example.com :roles ([] |user) :issued-at-ms 1000 :expires-at-ms 9000 :session-id |sid-1
+                task1 $ wasi.app.domain/TaskRecord :id 1 :owner-email |alice@example.com :title "|Stream snapshot" :state (wasi.app.domain/TaskState :pending) :due-at-ms None :created-at-ms 1000
+                pg $ unionid.protocol/PageInfo :limit 20 :direction (unionid.protocol/PageDirection :forward) :snapshot-sequence |1 :next-cursor None :previous-cursor None :has-more false
+                page-res $ wasi.app.domain/TaskPageResult :items ([] task1) :page pg
+                ev1 $ wasi.app.http/build-sse-connected-event |01900000-0000-7000-8000-000000000001 |req-sse-1 principal
+                ev2 $ wasi.app.http/build-sse-tasks-snapshot-event |01900000-0000-7000-8000-000000000002 |req-sse-1 |alice@example.com page-res
+                res $ wasi.app.http/stream-sse-snapshot-frames!
+                  [] $ calcit.web.http/make-header |X-Request-Id |req-sse-1
+                  , ev1 ev2
+              match res
+                (:err err) (raise err)
+                (:ok resp)
+                  do
+                    assert= 200 $ :status resp
+                    match (:body resp)
+                      (:text body-str)
+                        do
+                          assert= true $ .includes? body-str "|event: connected\nid: 01900000-0000-7000-8000-000000000001\nretry: 5000\ndata: "
+                          assert= true $ .includes? body-str "|event: tasks-snapshot\nid: 01900000-0000-7000-8000-000000000002\ndata: "
+                      (:empty) (raise "|expected :text SSE body")
+                      (:bytes _) (raise "|expected :text SSE body")
+              match
+                json:parse $ :data ev2
+                (:err err) (raise err)
+                (:ok doc)
+                  assert=
+                    Result :ok $ wasi.app.domain/TaskListPage :items ([] task1) :next-cursor None :has-more false
+                    wasi.app.domain/json->task-list-page doc
+            :tags $ #{} :pure
       :ns $ %{} 'NsEntry $ :code
         quote $ ns wasi.app.http $ :require
           calcit.std.date.wit :refer $ to-rfc3339-utc
           calcit.std.hash.wit :refer $ sha256
           calcit.web.auth :refer $ AuthPrincipal hash-password seal-session sign-jwt-hs256 verify-password verify-shared-secret
-          calcit.web.http :refer $ CookieSpec SameSite bad-gateway bad-request clear-cookie-header created-json error-response etag-matches? forbidden format-etag-header header internal-error json-response not-found not-modified-response ok-json parse-strict-int query-first query-int read-body-text read-json-body set-cookie-header text-response unauthorized with-error-request-id with-header
+          calcit.web.http :refer $ CookieSpec SameSite bad-gateway bad-request clear-cookie-header created-json error-response etag-matches? forbidden format-etag-header header internal-error json-response make-header not-found not-modified-response ok-json parse-strict-int query-first query-int read-body-text read-json-body set-cookie-header text-response unauthorized with-error-request-id with-header
           calcit.web.router :refer $ CorsConfig Route WebContext bearer-or-cookie-auth-middleware cors-middleware cron-secret-middleware require-role-middleware route-param security-headers-middleware serve-http wrap-route wrap-routes
           unionid.protocol :refer $ PageSpec page-after page-forward
           wasi.app.assets :refer $ StaticAsset index-html-asset lookup-static-js-asset
           wasi.app.config :refer $ AppConfig load-app-config
           wasi.app.db :refer $ db-admin-summary db-complete-task db-count-users db-create-task db-find-owner-task db-find-user-by-email db-health db-insert-user db-list-tasks-page db-next-user-id db-start-task db-sweep-expired unid-client unid-error->api-error
-          wasi.app.domain :refer $ TaskRecord UserRecord UserRole admin-summary->json conflict-error expect-json-object json-opt-int json-opt-string json-req-string normalize-email parse-user-role role->roles-list task->json user->public-json
+          wasi.app.domain :refer $ TaskPageResult TaskRecord UserRecord UserRole admin-summary->json conflict-error expect-json-object json-opt-int json-opt-string json-req-string normalize-email parse-user-role role->roles-list task->json user->public-json
+          calcit.std.uuid :refer $ uuid-v7!
+          calcit.web.sse :refer $ SseEvent sse-event sse-named sse-stream-response! sse-write-event!
     'wasi.app.main $ %{} 'FileEntry
       :defs $ {}
         'main! $ %{} 'CodeEntry
@@ -2259,9 +2387,11 @@
                 cfg-res $ build-app-config (Some |dev) None None None None None
                 email-res $ normalize-email |Alice@Example.com
                 st-json $ .to-json $ task-state->json (TaskState :running 1 |local)
+                ev-id $ uuid-v7!
               assert= true $ .ok? cfg-res
               assert= (Result :ok |alice@example.com) email-res
               assert= true $ .includes? st-json |Running
+              assert= true $ valid-uuid? ev-id
               println "|wasi-web-workflow domain self-check passed"
           :schema $ quote $ Fn (-> Unit) (:features :io)
         'reload! $ %{} 'CodeEntry
@@ -2274,8 +2404,9 @@
           wasi.app.config :refer $ build-app-config
           wasi.app.domain :refer $ TaskState normalize-email task-state->json
           wasi.app.db :refer $ unid-error->api-error
-          wasi.app.http :refer $ parse-optional-worker
+          wasi.app.http :refer $ build-sse-connected-event build-sse-tasks-snapshot-event parse-optional-worker stream-sse-snapshot-frames!
           wasi.app.web-types :refer $ WebOp apply-draft-op initial-store
+          calcit.std.uuid :refer $ uuid-v7! valid-uuid?
     'wasi.app.web $ %{} 'FileEntry
       :defs $ {}
         '*store $ %{} 'CodeEntry

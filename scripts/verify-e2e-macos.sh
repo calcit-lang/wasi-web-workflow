@@ -81,6 +81,8 @@ print(f"Verified 100% full static type coverage: {levels}")
 ' "$COV_JSON"
 
 "$CALCIT_BIN" calcit.cirru test --backend native,js --tag pure --require-match
+"$CALCIT_BIN" calcit.cirru
+"$CALCIT_BIN" calcit.cirru docs check-md README.md --dep ./ --failures-only
 
 if command -v wasm-tools >/dev/null 2>&1; then
   wasm-tools validate --features all "$ROOT_DIR/build/app.wasm"
@@ -155,7 +157,7 @@ run_e2e_for_runner() {
     exit 1
   fi
 
-  echo "  [1/10] Verifying GET / (Respo HTML5 shell) + recursive HTTP crawl of /assets/wasi.app.web.mjs & all transitive ESM imports + ETag 304 + node --check"
+  echo "  [1/11] Verifying GET / (Respo HTML5 shell) + recursive HTTP crawl of /assets/wasi.app.web.mjs & all transitive ESM imports + ETag 304 + node --check"
   local crawled_dir="$run_dir/crawled_esm"
   mkdir -p "$crawled_dir"
   python3 - "$base_url" "$crawled_dir" <<'PY'
@@ -215,7 +217,7 @@ while queue:
 print(f"    -> Crawled & syntax-checked {len(visited)} live ES modules from {base_url}/assets/*")
 PY
 
-  echo "  [2/10] Verifying GET /health (RFC3339 date component + live unionid readiness)"
+  echo "  [2/11] Verifying GET /health (RFC3339 date component + live unionid readiness)"
   local health_json
   health_json="$(curl -fsS "$base_url/health")"
   python3 -c '
@@ -227,7 +229,7 @@ assert d["db"] == {"ok": True, "read_only": False}, d
 assert d["timestamp_rfc3339"].endswith("Z") and "T" in d["timestamp_rfc3339"], d
 ' "$health_json"
 
-  echo "  [3/10] Verifying Argon2id register, 409 duplicate email, 401 bad password, 200 login (JWT + Set-Cookie sid)"
+  echo "  [3/11] Verifying Argon2id register, 409 duplicate email, 401 bad password, 200 login (JWT + Set-Cookie sid)"
   local reg_hdr="$run_dir/reg.hdr"
   local reg_body="$run_dir/reg.json"
   local reg_code
@@ -281,7 +283,7 @@ for line in open(sys.argv[1]):
 raise SystemExit("missing Set-Cookie sid header")
 ' "$login_hdr")"
 
-  echo "  [4/10] Verifying GET /api/auth/me via Bearer JWT, ChaCha20-Poly1305 Cookie sid, 401 unauthenticated, and logout"
+  echo "  [4/11] Verifying GET /api/auth/me via Bearer JWT, ChaCha20-Poly1305 Cookie sid, 401 unauthenticated, and logout"
   local unauth_me_code
   unauth_me_code="$(curl -sS -o /dev/null -w "%{http_code}" "$base_url/api/auth/me")"
   [[ "$unauth_me_code" == "401" ]]
@@ -298,7 +300,7 @@ raise SystemExit("missing Set-Cookie sid header")
   curl -fsS -D "$logout_hdr" -X POST "$base_url/api/auth/logout" >/dev/null
   grep -qi "Max-Age=0" "$logout_hdr"
 
-  echo "  [5/10] Verifying RBAC GET /api/admin/summary (403 as user, 200 as admin)"
+  echo "  [5/11] Verifying RBAC GET /api/admin/summary (403 as user, 200 as admin)"
   local alice_admin_code
   alice_admin_code="$(curl -sS -o /dev/null -w "%{http_code}" \
     -H "Authorization: Bearer $alice_jwt" "$base_url/api/admin/summary")"
@@ -327,7 +329,7 @@ raise SystemExit("missing Set-Cookie sid header")
     -H "Authorization: Bearer $admin_jwt" "$base_url/api/admin/summary")"
   [[ "$admin_sum_code" == "200" ]]
 
-  echo "  [6/10] Creating 3 tasks (overdue + Idempotency-Key deterministic replay + 409 conflict on mutated retry)"
+  echo "  [6/11] Creating 3 tasks (overdue + Idempotency-Key deterministic replay + 409 conflict on mutated retry)"
   local t1_first="$run_dir/t1_first.json"
   local t1_code
   t1_code="$(curl -sS -o "$t1_first" -w "%{http_code}" \
@@ -372,7 +374,7 @@ assert f1["task"]["state"] == {"tag": "Pending"}, f1
   curl -fsS -X POST -H "Authorization: Bearer $alice_jwt" -H "Content-Type: application/json" \
     -d '{"title":"Verify redb snapshot backup","due_at_ms":4102444800000}' "$base_url/api/tasks" >"$run_dir/t3.json"
 
-  echo "  [7/10] Verifying unionid keyset cursor pagination (GET /api/tasks?limit=2) & SHA-256 ETag 304"
+  echo "  [7/11] Verifying unionid keyset cursor pagination (GET /api/tasks?limit=2) & SHA-256 ETag 304"
   local p1_hdr="$run_dir/p1.hdr"
   local p1_json
   p1_json="$(curl -fsS -D "$p1_hdr" -H "Authorization: Bearer $alice_jwt" "$base_url/api/tasks?limit=2")"
@@ -409,7 +411,7 @@ assert len(d["items"]) == 1 and d["has_more"] is False, d
 assert d["items"][0]["id"] == 3, d
 ' "$p2_json"
 
-  echo "  [8/10] Verifying ADT state transitions (Pending -> Running -> Done, plus 409 guard)"
+  echo "  [8/11] Verifying ADT state transitions (Pending -> Running -> Done, plus 409 guard)"
   local premature_complete_code
   premature_complete_code="$(curl -sS -o /dev/null -w "%{http_code}" \
     -X POST -H "Authorization: Bearer $alice_jwt" "$base_url/api/tasks/2/complete")"
@@ -444,7 +446,7 @@ st = json.loads(sys.argv[1])["task"]["state"]
 assert st["tag"] == "Done" and isinstance(st["completed_at_ms"], (int, float)), st
 ' "$completed_json"
 
-  echo "  [9/10] Verifying Cron sweep (401 without X-Cron-Secret, 200 overdue Pending -> Expired, idempotent replay)"
+  echo "  [9/11] Verifying Cron sweep (401 without X-Cron-Secret, 200 overdue Pending -> Expired, idempotent replay)"
   local cron_unauth_code
   cron_unauth_code="$(curl -sS -o /dev/null -w "%{http_code}" \
     -X POST "$base_url/_internal/cron/sweep-expired")"
@@ -487,7 +489,97 @@ assert d["tasks_by_state"] == {"Pending": 1, "Running": 0, "Done": 1, "Expired":
 assert d["cron_runs"] == {"total_runs": 1, "total_swept": 1}, d
 ' "$final_sum_json"
 
-  echo "  [10/10] Graceful supervisor shutdown & offline unionid redb storage integrity check"
+  echo "  [10/11] Verifying live WASI HTTP 0.2 SSE streaming (GET /api/events/stream via Bearer JWT & Cookie sid)"
+  local sse_unauth_code
+  sse_unauth_code="$(curl -sS -o /dev/null -w "%{http_code}" "$base_url/api/events/stream")"
+  [[ "$sse_unauth_code" == "401" ]]
+
+  local sse_bad_limit_code
+  sse_bad_limit_code="$(curl -sS -o /dev/null -w "%{http_code}" \
+    -H "Authorization: Bearer $alice_jwt" "$base_url/api/events/stream?limit=0")"
+  [[ "$sse_bad_limit_code" == "400" ]]
+
+  local sse_jwt_hdr="$run_dir/sse_jwt.hdr"
+  local sse_jwt_body="$run_dir/sse_jwt.sse"
+  curl -fsS -N -D "$sse_jwt_hdr" \
+    -H "Authorization: Bearer $alice_jwt" \
+    "$base_url/api/events/stream?limit=2" >"$sse_jwt_body"
+
+  local sse_cookie_hdr="$run_dir/sse_cookie.hdr"
+  local sse_cookie_body="$run_dir/sse_cookie.sse"
+  curl -fsS -N -D "$sse_cookie_hdr" \
+    -H "Cookie: $alice_cookie" \
+    "$base_url/api/events/stream" >"$sse_cookie_body"
+
+  python3 - "$sse_jwt_hdr" "$sse_jwt_body" "$sse_cookie_hdr" "$sse_cookie_body" <<'PY'
+import json, re, sys
+
+UUID_V7_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+
+def parse_headers(path):
+    hdrs = {}
+    for line in open(path, encoding="utf-8"):
+        if ":" in line:
+            k, v = line.split(":", 1)
+            hdrs[k.strip().lower()] = v.strip()
+    return hdrs
+
+def parse_sse(path):
+    raw = open(path, encoding="utf-8").read().replace("\r\n", "\n")
+    blocks = [b for b in raw.split("\n\n") if b.strip()]
+    frames = []
+    for block in blocks:
+        ev = {"data_lines": []}
+        for line in block.split("\n"):
+            if line.startswith(":"):
+                continue
+            field, _, val = line.partition(":")
+            if val.startswith(" "):
+                val = val[1:]
+            if field == "data":
+                ev["data_lines"].append(val)
+            else:
+                ev[field] = val
+        ev["data"] = "\n".join(ev["data_lines"])
+        frames.append(ev)
+    return frames
+
+for hdr_path in (sys.argv[1], sys.argv[3]):
+    hdrs = parse_headers(hdr_path)
+    ct = hdrs.get("content-type", "")
+    assert "text/event-stream" in ct.lower(), hdrs
+    cc = hdrs.get("cache-control", "")
+    assert "no-cache" in cc.lower(), hdrs
+    assert hdrs.get("x-request-id"), hdrs
+
+jwt_hdrs = parse_headers(sys.argv[1])
+jwt_frames = parse_sse(sys.argv[2])
+assert len(jwt_frames) == 2, jwt_frames
+f1, f2 = jwt_frames
+assert f1.get("event") == "connected" and UUID_V7_RE.match(f1.get("id", "")), f1
+assert f2.get("event") == "tasks-snapshot" and UUID_V7_RE.match(f2.get("id", "")), f2
+assert f1["id"] != f2["id"], (f1["id"], f2["id"])
+ts1 = int(f1["id"].replace("-", "")[:12], 16)
+ts2 = int(f2["id"].replace("-", "")[:12], 16)
+assert ts1 <= ts2, (f1["id"], f2["id"], ts1, ts2)
+
+d1 = json.loads(f1["data"])
+assert d1["ok"] is True and d1["subject"] == "alice@example.com" and d1["role"] == "user", d1
+assert d1["roles"] == ["user"] and d1["request_id"] == jwt_hdrs["x-request-id"], (d1, jwt_hdrs)
+
+d2 = json.loads(f2["data"])
+assert d2["ok"] is True and d2["subject"] == "alice@example.com", d2
+assert len(d2["items"]) == 2 and d2["has_more"] is True and d2["next_cursor"], d2
+assert [x["state"]["tag"] for x in d2["items"]] == ["Expired", "Done"], d2
+
+cookie_frames = parse_sse(sys.argv[4])
+assert len(cookie_frames) == 2, cookie_frames
+cd2 = json.loads(cookie_frames[1]["data"])
+assert [x["id"] for x in cd2["items"]] == [1, 2, 3] and cd2["has_more"] is False, cd2
+assert [x["state"]["tag"] for x in cd2["items"]] == ["Expired", "Done", "Pending"], cd2
+PY
+
+  echo "  [11/11] Graceful supervisor shutdown & offline unionid redb storage integrity check"
   kill -TERM "$ACTIVE_SUP_PID" >/dev/null 2>&1 || true
   wait "$ACTIVE_SUP_PID" >/dev/null 2>&1 || true
   ACTIVE_SUP_PID=""

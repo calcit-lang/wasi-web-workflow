@@ -1,0 +1,128 @@
+# Declarative local WASI + Unionid cluster stack for wk3s (macOS native, zero Linux VM / Docker)
+# Usage:
+#   wk3s apply -f k8s/local-cluster.yaml
+#   wk3s get all -n wasi-tasks
+#   open http://tasks.wasi.localhost:8080
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: wasi-tasks
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tasks-config
+  namespace: wasi-tasks
+data:
+  APP_ENV: dev
+---
+# DEV-ONLY PLACEHOLDER SECRETS — replace with strong random secrets before production deployment.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: tasks-secrets
+  namespace: wasi-tasks
+type: Opaque
+stringData:
+  UNIONID_AUTH_TOKEN: dev-only-placeholder-unionid-token-replace-me
+  APP_JWT_SECRET: dev-only-placeholder-jwt-hs256-secret-32b-min!
+  APP_COOKIE_KEY_HEX: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+  APP_CRON_SECRET: dev-only-placeholder-cron-secret-replace-me
+  APP_BOOTSTRAP_ADMIN_SECRET: dev-only-placeholder-bootstrap-admin-secret
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: unionid-db
+  namespace: wasi-tasks
+  labels:
+    app: unionid-db
+spec:
+  runtime: unionid
+  workingDir: ..
+  envFrom:
+    - secretRef:
+        name: tasks-secrets
+  unionid:
+    dbPath: ../data/wk3s-app.redb
+    migrationsDir: ../db/migrations
+    queriesDir: ../db/queries
+    authTokenEnv: UNIONID_AUTH_TOKEN
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: unionid-db
+  namespace: wasi-tasks
+spec:
+  workload: unionid-db
+  port: 7879
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tasks-web
+  namespace: wasi-tasks
+  labels:
+    app: tasks-web
+spec:
+  runtime: spin
+  workingDir: ..
+  wasm: ../build/app.wasm
+  buildCommand: bash scripts/build-fullstack.sh
+  envFrom:
+    - configMapRef:
+        name: tasks-config
+    - secretRef:
+        name: tasks-secrets
+  upstreams:
+    - name: unionid
+      service: unionid-db
+  readinessProbe:
+    httpGet:
+      path: /health
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tasks-web
+  namespace: wasi-tasks
+spec:
+  workload: tasks-web
+  port: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tasks-ingress
+  namespace: wasi-tasks
+spec:
+  ingressClassName: caddy
+  rules:
+    - host: tasks.wasi.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: tasks-web
+                port:
+                  number: 80
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: sweep-expired-tasks
+  namespace: wasi-tasks
+spec:
+  schedule: "@every 5s"
+  httpTrigger:
+    service: tasks-web
+    method: POST
+    path: /_internal/cron/sweep-expired
+    headers:
+      X-Cron-Secret:
+        secretKeyRef:
+          name: tasks-secrets
+          key: APP_CRON_SECRET
