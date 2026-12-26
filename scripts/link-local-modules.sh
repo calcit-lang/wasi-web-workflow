@@ -7,6 +7,20 @@ SIBLING_DIR="$(cd "$ROOT_DIR/.." && pwd)"
 
 mkdir -p "$MODULES_DIR"
 
+all_present() {
+  for mod in calcit.std calcit.web unionid.calcit; do
+    if [[ ! -f "$MODULES_DIR/$mod/calcit.cirru" ]]; then
+      return 1
+    fi
+  done
+  return 0
+}
+
+if ! all_present && command -v caps >/dev/null 2>&1; then
+  echo "[link-local-modules] resolving dependencies via caps --strict"
+  (cd "$ROOT_DIR" && caps --strict) || true
+fi
+
 link_module() {
   local name="$1"
   local target_dir="$MODULES_DIR/$name"
@@ -35,21 +49,8 @@ link_module() {
   return 1
 }
 
-MISSING=0
 for mod in calcit.std calcit.web unionid.calcit; do
-  if ! link_module "$mod"; then
-    MISSING=1
-  fi
-done
-
-if [[ "$MISSING" == "1" ]]; then
-  if command -v caps >/dev/null 2>&1; then
-    echo "[link-local-modules] falling back to caps --strict for remote modules"
-    (cd "$ROOT_DIR" && caps --strict)
-  fi
-fi
-
-for mod in calcit.std calcit.web unionid.calcit; do
+  link_module "$mod" || true
   if [[ ! -f "$MODULES_DIR/$mod/calcit.cirru" ]]; then
     echo "error: missing required module '$mod' in $MODULES_DIR/$mod/calcit.cirru" >&2
     exit 1

@@ -4,18 +4,35 @@ on:
   push:
     branches:
       - main
-  pull_request:
+  pull_request: {}
+
+permissions:
+  contents: read
 
 jobs:
   check-static-and-wasi:
-    runs-on: macos-14
+    name: Verify Static Core, Docs, and Composed WASI HTTP Component
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4.2.2
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Verify Snapshot format, static types, unit tests, and WASI HTTP component build
+      - name: Setup Calcit & Caps
+        uses: calcit-lang/setup-calcit@v1.6.1
+        with:
+          tools: calcit,caps
+          deps-file: deps.cirru
+
+      - name: Install and verify remote modules via Caps
         run: |
-          bash scripts/link-local-modules.sh
+          caps --strict --ci
+          caps verify --toolchain
+
+      - name: Verify Snapshot format, 100% static type coverage, unit tests, docs, and WASI HTTP build
+        run: |
           calcit calcit.cirru edit format
           git diff --exit-code -- calcit.cirru
           calcit calcit.cirru --check-only --all-defs --include-tests --deny-migration-warnings --summary-only
@@ -30,11 +47,4 @@ jobs:
           calcit calcit.cirru docs check-md README.md --dep ./ --failures-only
           mkdir -p build
           calcit calcit.cirru wasi --entry http --world http --output build/app.wasm
-
-      - name: Run full live E2E verification when unionid, spin, and wasmtime are installed
-        run: |
-          if command -v unionid >/dev/null 2>&1 && command -v spin >/dev/null 2>&1 && command -v wasmtime >/dev/null 2>&1; then
-            bash scripts/verify-e2e-macos.sh
-          else
-            echo "Skipping live multi-binary E2E (install unionid, spin, and wasmtime on runner to execute)"
-          fi
+          test -s build/app.wasm
