@@ -21,9 +21,10 @@ jobs:
           persist-credentials: false
 
       - name: Setup Calcit & Caps
-        uses: calcit-lang/setup-calcit@v1.6.1
+        uses: calcit-lang/setup-calcit@v1.7.0
         with:
           tools: calcit,caps
+          caps-version: "0.3.1"
           deps-file: deps.cirru
 
       - name: Install and verify remote modules via Caps
