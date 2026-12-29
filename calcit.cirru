@@ -2618,7 +2618,9 @@
         'mount-target $ %{} 'CodeEntry
           :code $ quote $ defn mount-target ()
             fn-type $ Fn (-> DomElement) (:features :js-ffi)
-            .unwrap $ query-selector |#app
+            match (query-selector |#app)
+              (:some el) el
+              (:none) (raise "|Missing #app mount target")
           :schema $ quote $ Fn (-> DomElement) (:features :js-ffi)
         'on-authenticated! $ %{} 'CodeEntry
           :code $ quote $ defn on-authenticated! (user notice-opt)
