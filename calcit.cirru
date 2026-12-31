@@ -3117,6 +3117,7 @@
                 recur xs busy? (+ idx 1) total $ .append acc $ comp-task-row t busy?
           :schema $ quote $ Fn (List TaskRecord) Bool Number Number (List ChildPair)
             -> $ List ChildPair
+            :features :io
         'comp-admin-card $ %{} 'CodeEntry
           :code $ quote $ defn comp-admin-card (store)
             fn-type $ Fn AppStore $ -> Element
@@ -3152,7 +3153,7 @@
                     comp-stat-box |Expired $ :tasks-expired s
                     comp-stat-box "|Cron Runs" $ :cron-runs-total s
                     comp-stat-box "|Cron Swept" $ :cron-swept-total s
-          :schema $ quote $ Fn AppStore (-> Element)
+          :schema $ quote $ Fn AppStore (-> Element) (:features :io)
         'comp-app $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-app (store)
             div
@@ -3245,7 +3246,7 @@
                           :features :io :state
                         d! $ WebOp :submit-auth
                     <> submit-label
-          :schema $ quote $ Fn AppStore (-> Element) (:features :js-ffi)
+          :schema $ quote $ Fn AppStore (-> Element) (:features :io :js-ffi)
         'comp-banners $ %{} 'CodeEntry
           :code $ quote $ defn comp-banners (store)
             fn-type $ Fn AppStore $ -> (Option Element)
@@ -3281,6 +3282,7 @@
                         <> |Dismiss
           :schema $ quote $ Fn AppStore
             -> $ Option Element
+            :features :io
         'comp-header $ %{} 'CodeEntry
           :code $ quote $ defn comp-header (store)
             fn-type $ Fn AppStore $ -> Element
@@ -3347,7 +3349,7 @@
                           d! $ WebOp :refresh-health
                       <> "|Check Health"
                     , user-controls
-          :schema $ quote $ Fn AppStore (-> Element)
+          :schema $ quote $ Fn AppStore (-> Element) (:features :io)
         'comp-stat-box $ %{} 'CodeEntry
           :code $ quote $ defn comp-stat-box (label val)
             fn-type $ Fn String Number $ -> Element
@@ -3359,7 +3361,7 @@
               div
                 {} $ :class-name |stat-val
                 <> $ str val
-          :schema $ quote $ Fn String Number (-> Element)
+          :schema $ quote $ Fn String Number (-> Element) (:features :io)
         'comp-task-row $ %{} 'CodeEntry
           :code $ quote $ defn comp-task-row (task busy?)
             fn-type $ Fn TaskRecord Bool $ -> ChildPair
@@ -3411,7 +3413,7 @@
                   div
                     {} $ :class-name |row-wrap
                     , action-btn
-          :schema $ quote $ Fn TaskRecord Bool (-> ChildPair)
+          :schema $ quote $ Fn TaskRecord Bool (-> ChildPair) (:features :io)
         'comp-tasks-workspace $ %{} 'CodeEntry
           :code $ quote $ defn comp-tasks-workspace (store)
             fn-type $ Fn AppStore (-> Element) (:features :js-ffi)
@@ -3501,7 +3503,7 @@
                           :features :io :state
                         d! $ WebOp :next-page
                     <> "|Next Page ->"
-          :schema $ quote $ Fn AppStore (-> Element) (:features :js-ffi)
+          :schema $ quote $ Fn AppStore (-> Element) (:features :io :js-ffi)
         'read-event-value $ %{} 'CodeEntry
           :code $ quote $ defn read-event-value (e)
             fn-type $ Fn RespoEvent (-> String) (:features :js-ffi)
