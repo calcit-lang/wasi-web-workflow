@@ -3174,7 +3174,7 @@
                     if (auth-user-admin? user)
                       Some $ comp-admin-card store
                       , None
-          :schema $ quote $ Fn AppStore (-> Component) (:features :js-ffi)
+          :schema $ quote $ Fn AppStore (-> Component) (:features :io :js-ffi :state)
         'comp-auth-panel $ %{} 'CodeEntry
           :code $ quote $ defn comp-auth-panel (store)
             fn-type $ Fn AppStore (-> Element) (:features :js-ffi)
