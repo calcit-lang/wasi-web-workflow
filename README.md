@@ -2,7 +2,7 @@
 
 面向 WASI HTTP 0.2（CNCF Spin `4.4+`、`wasmtime serve`、SpinKube）、Respo 浏览器原生 ES Modules 与 `unionid` 代数数据类型（ADT）数据库的**零打包器纯 Calcit 同构全栈参考工作流模板**（同源 Respo SPA、共享名义类型与双向 `JsonValue` 编解码、Argon2id + HS256 JWT + ChaCha20-Poly1305 双模会话认证、WASI HTTP 0.2 实时 SSE 事件流、RBAC 角色守卫、幂等写入、游标分页、Cron 过期任务清理，以及 macOS `wk3s` / Linux `k3s` SpinKube 声明式集群清单）。
 
-在 <a href="https://repo.calcit-lang.org/calcit-viewer/?repo=calcit-lang/wasi-web-workflow" target="_blank" rel="noopener noreferrer">Calcit Viewer</a> 中在线浏览 `calcit.cirru` 源码。
+在 <a href="https://viewer.calcit-lang.org/?repo=calcit-lang/wasi-web-workflow" target="_blank" rel="noopener noreferrer">Calcit Viewer</a> 中在线浏览 `calcit.cirru` 源码。
 
 > [!IMPORTANT]
 > 本仓库定位为端到端架构参考工作流与项目脚手架模板（`template`），用于演示和验证零 JS 打包器同构全栈 Calcit 应用（Respo 浏览器端 + WASI HTTP 0.2 服务端 + `unionid` 数据库）的标准接线契约，**不随具体业务功能迭代版本**。业务项目复制或派生本模板后，应自行管理独立的应用版本号、密钥策略与数据库迁移链。
@@ -26,7 +26,7 @@
   - 不引入 `package.json`、`node_modules` 或前端 JS 打包构建链。
   - 不提供多节点分布式共识或 TLS 终止网关（生产环境由云原生 Ingress / Envoy / SpinKube 承担 TLS 与外部流量治理）。
 - **上游契约与 Source of Truth**：
-  - 编译器、Typed Core JS ESM 生成与 WASI HTTP 0.2 组件打包：[`calcit-lang/calcit`](https://github.com/calcit-lang/calcit) `>=0.80.6`。
+  - 编译器、Typed Core JS ESM 生成与 WASI HTTP 0.2 组件打包：[`calcit-lang/calcit`](https://github.com/calcit-lang/calcit) `>=0.84.1`。
   - 浏览器虚拟 DOM 与 UI 组件库：[`Respo/respo.calcit`](https://github.com/Respo/respo.calcit) `0.20.25`、[`Respo/respo-ui.calcit`](https://github.com/Respo/respo-ui.calcit) `0.16.26`。
   - 类型化浏览器宿主 FFI 边界：[`calcit-lang/js-ffi`](https://github.com/calcit-lang/js-ffi) `0.2.55`。
   - 零导入预编译密码学、RFC 3339 日期、哈希与 RFC 9562 UUIDv7 组件（`crypto`、`date`、`hash`、`uuid`）：[`calcit-lang/calcit.std`](https://github.com/calcit-lang/calcit.std) `0.8.0`。
@@ -58,7 +58,7 @@ flowchart LR
 
 | 组件 / 运行时 | 验证版本 | 接线方式 | 状态 |
 | --- | --- | --- | --- |
-| Calcit CLI（ESM + WASI） | `>=0.80.6` | `calcit --entry web js` + `calcit wasi --entry http --world http` | 已验证 |
+| Calcit CLI（ESM + WASI） | `>=0.84.1` | `calcit --entry web js` + `calcit wasi --entry http --world http` | 已验证 |
 | `calcit.std` / `calcit.web` | `0.8.0` / `0.2.0` | WASI 预编译组件（`crypto`/`date`/`hash`/`uuid`）+ `calcit.web.sse` 流式 SSE | 已验证 |
 | Respo + `js-ffi` | `0.20.25` / `0.2.55` | 纯相对路径 `./*.mjs` 浏览器原生 ES Modules（零 `node_modules`） | 已验证 |
 | CNCF Spin（macOS Apple Silicon 原生） | `4.4.0` | `spin up --from spin.toml`（同源提供 SPA + REST + SSE） | 已验证 |
@@ -67,7 +67,7 @@ flowchart LR
 
 ## macOS 原生一键构建与启动
 
-确保本机已安装 `calcit`（`>=0.80.6`）、`caps`、`node`（用于 `node --check` 语法校验）、`unionid`（`0.14.0+`）以及 `spin`（`4.4+`）或 `wasmtime`（`50+`）：
+确保本机已安装 `calcit`（`>=0.84.1`）、`caps`、`node`（用于 `node --check` 语法校验）、`unionid`（`0.14.0+`）以及 `spin`（`4.4+`）或 `wasmtime`（`50+`）：
 
 ```bash
 # 仅构建全栈产物（生成 build/js-out/*.mjs -> 校验零裸导入 -> 内嵌打包为单个 build/app.wasm）
