@@ -34,84 +34,46 @@
           :schema $ quote $ Fn (-> StaticAsset)
         'lookup-js-module-body $ %{} 'CodeEntry
           :code $ quote $ defn lookup-js-module-body (name)
-            cond
-                = name |$runtime.mjs
-                Some $ include-text |build/js-out/$runtime.mjs
-              (= name |calcit.build-errors.mjs)
-                Some $ include-text |build/js-out/calcit.build-errors.mjs
-              (= name |calcit.core.mjs)
-                Some $ include-text |build/js-out/calcit.core.mjs
-              (= name |calcit.std.encoding.mjs)
-                Some $ include-text |build/js-out/calcit.std.encoding.mjs
-              (= name |calcit.std.pure.mjs)
-                Some $ include-text |build/js-out/calcit.std.pure.mjs
-              (= name |calcit.web.http.mjs)
-                Some $ include-text |build/js-out/calcit.web.http.mjs
-              (= name |index.mjs)
-                Some $ include-text |build/js-out/index.mjs
-              (= name |js-ffi.browser.mjs)
-                Some $ include-text |build/js-out/js-ffi.browser.mjs
-              (= name |js-ffi.contract.mjs)
-                Some $ include-text |build/js-out/js-ffi.contract.mjs
-              (= name |js-ffi.shared.mjs)
-                Some $ include-text |build/js-out/js-ffi.shared.mjs
-              (= name |main.mjs)
-                Some $ include-text |build/js-out/main.mjs
-              (= name |respo.app.schema.mjs)
-                Some $ include-text |build/js-out/respo.app.schema.mjs
-              (= name |respo.controller.client.mjs)
-                Some $ include-text |build/js-out/respo.controller.client.mjs
-              (= name |respo.controller.resolve.mjs)
-                Some $ include-text |build/js-out/respo.controller.resolve.mjs
-              (= name |respo.core.mjs)
-                Some $ include-text |build/js-out/respo.core.mjs
-              (= name |respo.css.mjs)
-                Some $ include-text |build/js-out/respo.css.mjs
-              (= name |respo.cursor.mjs)
-                Some $ include-text |build/js-out/respo.cursor.mjs
-              (= name |respo.dom.mjs)
-                Some $ include-text |build/js-out/respo.dom.mjs
-              (= name |respo.ffi.browser.mjs)
-                Some $ include-text |build/js-out/respo.ffi.browser.mjs
-              (= name |respo.hooks.mjs)
-                Some $ include-text |build/js-out/respo.hooks.mjs
-              (= name |respo.memo.mjs)
-                Some $ include-text |build/js-out/respo.memo.mjs
-              (= name |respo.render.diff.mjs)
-                Some $ include-text |build/js-out/respo.render.diff.mjs
-              (= name |respo.render.dom.mjs)
-                Some $ include-text |build/js-out/respo.render.dom.mjs
-              (= name |respo.render.effect.mjs)
-                Some $ include-text |build/js-out/respo.render.effect.mjs
-              (= name |respo.render.events.mjs)
-                Some $ include-text |build/js-out/respo.render.events.mjs
-              (= name |respo.render.patch.mjs)
-                Some $ include-text |build/js-out/respo.render.patch.mjs
-              (= name |respo.schema.mjs)
-                Some $ include-text |build/js-out/respo.schema.mjs
-              (= name |respo.util.detect.mjs)
-                Some $ include-text |build/js-out/respo.util.detect.mjs
-              (= name |respo.util.dom.mjs)
-                Some $ include-text |build/js-out/respo.util.dom.mjs
-              (= name |respo.util.format.mjs)
-                Some $ include-text |build/js-out/respo.util.format.mjs
-              (= name |respo.util.list.mjs)
-                Some $ include-text |build/js-out/respo.util.list.mjs
-              (= name |unionid.protocol.mjs)
-                Some $ include-text |build/js-out/unionid.protocol.mjs
-              (= name |unionid.wire.mjs)
-                Some $ include-text |build/js-out/unionid.wire.mjs
-              (= name |wasi.app.domain.mjs)
-                Some $ include-text |build/js-out/wasi.app.domain.mjs
-              (= name |wasi.app.web-api.mjs)
-                Some $ include-text |build/js-out/wasi.app.web-api.mjs
-              (= name |wasi.app.web-types.mjs)
-                Some $ include-text |build/js-out/wasi.app.web-types.mjs
-              (= name |wasi.app.web-ui.mjs)
-                Some $ include-text |build/js-out/wasi.app.web-ui.mjs
-              (= name |wasi.app.web.mjs)
-                Some $ include-text |build/js-out/wasi.app.web.mjs
-              true None
+            match name
+              |$runtime.mjs $ Some $ include-text |build/js-out/$runtime.mjs
+              |calcit.build-errors.mjs $ Some $ include-text |build/js-out/calcit.build-errors.mjs
+              |calcit.core.mjs $ Some $ include-text |build/js-out/calcit.core.mjs
+              |calcit.std.encoding.mjs $ Some $ include-text |build/js-out/calcit.std.encoding.mjs
+              |calcit.std.pure.mjs $ Some $ include-text |build/js-out/calcit.std.pure.mjs
+              |calcit.web.http.mjs $ Some $ include-text |build/js-out/calcit.web.http.mjs
+              |index.mjs $ Some $ include-text |build/js-out/index.mjs
+              |js-ffi.browser.mjs $ Some $ include-text |build/js-out/js-ffi.browser.mjs
+              |js-ffi.contract.mjs $ Some $ include-text |build/js-out/js-ffi.contract.mjs
+              |js-ffi.shared.mjs $ Some $ include-text |build/js-out/js-ffi.shared.mjs
+              |main.mjs $ Some $ include-text |build/js-out/main.mjs
+              |respo.app.schema.mjs $ Some $ include-text |build/js-out/respo.app.schema.mjs
+              |respo.controller.client.mjs $ Some $ include-text |build/js-out/respo.controller.client.mjs
+              |respo.controller.resolve.mjs $ Some $ include-text |build/js-out/respo.controller.resolve.mjs
+              |respo.core.mjs $ Some $ include-text |build/js-out/respo.core.mjs
+              |respo.css.mjs $ Some $ include-text |build/js-out/respo.css.mjs
+              |respo.cursor.mjs $ Some $ include-text |build/js-out/respo.cursor.mjs
+              |respo.dom.mjs $ Some $ include-text |build/js-out/respo.dom.mjs
+              |respo.ffi.browser.mjs $ Some $ include-text |build/js-out/respo.ffi.browser.mjs
+              |respo.hooks.mjs $ Some $ include-text |build/js-out/respo.hooks.mjs
+              |respo.memo.mjs $ Some $ include-text |build/js-out/respo.memo.mjs
+              |respo.render.diff.mjs $ Some $ include-text |build/js-out/respo.render.diff.mjs
+              |respo.render.dom.mjs $ Some $ include-text |build/js-out/respo.render.dom.mjs
+              |respo.render.effect.mjs $ Some $ include-text |build/js-out/respo.render.effect.mjs
+              |respo.render.events.mjs $ Some $ include-text |build/js-out/respo.render.events.mjs
+              |respo.render.patch.mjs $ Some $ include-text |build/js-out/respo.render.patch.mjs
+              |respo.schema.mjs $ Some $ include-text |build/js-out/respo.schema.mjs
+              |respo.util.detect.mjs $ Some $ include-text |build/js-out/respo.util.detect.mjs
+              |respo.util.dom.mjs $ Some $ include-text |build/js-out/respo.util.dom.mjs
+              |respo.util.format.mjs $ Some $ include-text |build/js-out/respo.util.format.mjs
+              |respo.util.list.mjs $ Some $ include-text |build/js-out/respo.util.list.mjs
+              |unionid.protocol.mjs $ Some $ include-text |build/js-out/unionid.protocol.mjs
+              |unionid.wire.mjs $ Some $ include-text |build/js-out/unionid.wire.mjs
+              |wasi.app.domain.mjs $ Some $ include-text |build/js-out/wasi.app.domain.mjs
+              |wasi.app.web-api.mjs $ Some $ include-text |build/js-out/wasi.app.web-api.mjs
+              |wasi.app.web-types.mjs $ Some $ include-text |build/js-out/wasi.app.web-types.mjs
+              |wasi.app.web-ui.mjs $ Some $ include-text |build/js-out/wasi.app.web-ui.mjs
+              |wasi.app.web.mjs $ Some $ include-text |build/js-out/wasi.app.web.mjs
+              _ None
           :schema $ quote $ Fn String
             -> $ Option String
         'lookup-static-js-asset $ %{} 'CodeEntry
@@ -675,12 +637,15 @@
             let
                 code $ :code err
                 msg $ :message err
-                base $ cond
-                    or (= code |E_CONSTRAINT) (= code |E_IDEMPOTENCY_CONFLICT)
-                    conflict-error msg
-                  (or (= code |E_CURSOR) (or (= code |E_CURSOR_SCHEMA) (or (= code |E_TYPE) (or (= code |E_LIMIT) (= code |E_QUERY)))))
-                    bad-request msg
-                  true $ bad-gateway $ str code "|: " msg
+                base $ match code
+                  |E_CONSTRAINT $ conflict-error msg
+                  |E_IDEMPOTENCY_CONFLICT $ conflict-error msg
+                  |E_CURSOR $ bad-request msg
+                  |E_CURSOR_SCHEMA $ bad-request msg
+                  |E_TYPE $ bad-request msg
+                  |E_LIMIT $ bad-request msg
+                  |E_QUERY $ bad-request msg
+                  _ $ bad-gateway $ str code "|: " msg
               with-error-request-id base req-id
           :schema $ quote $ Fn UnidError String (-> ApiError)
           :tests $ [] $ %{} 'TestEntry (:name |maps-constraint-and-cursor-codes)
@@ -862,37 +827,33 @@
           :code $ quote $ defn decode-task-state (variant)
             let
                 vname $ :name variant
-              cond
-                  = vname |Pending
-                  Result :ok $ TaskState :pending
-                (= vname |Running)
-                  match (variant-record-arg variant)
-                    (:err msg) (Result :err msg)
-                    (:ok fields)
-                      match (row-safe-int fields |attempt)
-                        (:err msg) (Result :err msg)
-                        (:ok attempt)
-                          match (row-text fields |worker)
-                            (:err msg) (Result :err msg)
-                            (:ok worker)
-                              Result :ok $ TaskState :running attempt worker
-                (= vname |Done)
-                  match (variant-record-arg variant)
-                    (:err msg) (Result :err msg)
-                    (:ok fields)
-                      match (row-safe-int fields |completed_at_ms)
-                        (:err msg) (Result :err msg)
-                        (:ok ts)
-                          Result :ok $ TaskState :done ts
-                (= vname |Expired)
-                  match (variant-record-arg variant)
-                    (:err msg) (Result :err msg)
-                    (:ok fields)
-                      match (row-safe-int fields |expired_at_ms)
-                        (:err msg) (Result :err msg)
-                        (:ok ts)
-                          Result :ok $ TaskState :expired ts
-                true $ Result :err $ str "|unknown TaskState variant: " vname
+              match vname
+                |Pending $ Result :ok $ TaskState :pending
+                |Running $ match (variant-record-arg variant)
+                  (:err msg) (Result :err msg)
+                  (:ok fields)
+                    match (row-safe-int fields |attempt)
+                      (:err msg) (Result :err msg)
+                      (:ok attempt)
+                        match (row-text fields |worker)
+                          (:err msg) (Result :err msg)
+                          (:ok worker)
+                            Result :ok $ TaskState :running attempt worker
+                |Done $ match (variant-record-arg variant)
+                  (:err msg) (Result :err msg)
+                  (:ok fields)
+                    match (row-safe-int fields |completed_at_ms)
+                      (:err msg) (Result :err msg)
+                      (:ok ts)
+                        Result :ok $ TaskState :done ts
+                |Expired $ match (variant-record-arg variant)
+                  (:err msg) (Result :err msg)
+                  (:ok fields)
+                    match (row-safe-int fields |expired_at_ms)
+                      (:err msg) (Result :err msg)
+                      (:ok ts)
+                        Result :ok $ TaskState :expired ts
+                _ $ Result :err $ str "|unknown TaskState variant: " vname
           :schema $ quote $ Fn UnidVariant
             -> $ Result TaskState String
         'decode-user-row $ %{} 'CodeEntry
@@ -1187,28 +1148,24 @@
                 match (json-req-string obj |tag)
                   (:err msg) (Result :err msg)
                   (:ok tag)
-                    cond
-                        = tag |Pending
-                        Result :ok $ TaskState :pending
-                      (= tag |Running)
-                        match (json-req-int obj |attempt)
-                          (:err msg) (Result :err msg)
-                          (:ok attempt)
-                            match (json-req-string obj |worker)
-                              (:err msg) (Result :err msg)
-                              (:ok worker)
-                                Result :ok $ TaskState :running attempt worker
-                      (= tag |Done)
-                        match (json-req-int obj |completed_at_ms)
-                          (:err msg) (Result :err msg)
-                          (:ok completed-ms)
-                            Result :ok $ TaskState :done completed-ms
-                      (= tag |Expired)
-                        match (json-req-int obj |expired_at_ms)
-                          (:err msg) (Result :err msg)
-                          (:ok expired-ms)
-                            Result :ok $ TaskState :expired expired-ms
-                      true $ Result :err $ str "|unknown TaskState tag '" tag |'
+                    match tag
+                      |Pending $ Result :ok $ TaskState :pending
+                      |Running $ match (json-req-int obj |attempt)
+                        (:err msg) (Result :err msg)
+                        (:ok attempt)
+                          match (json-req-string obj |worker)
+                            (:err msg) (Result :err msg)
+                            (:ok worker)
+                              Result :ok $ TaskState :running attempt worker
+                      |Done $ match (json-req-int obj |completed_at_ms)
+                        (:err msg) (Result :err msg)
+                        (:ok completed-ms)
+                          Result :ok $ TaskState :done completed-ms
+                      |Expired $ match (json-req-int obj |expired_at_ms)
+                        (:err msg) (Result :err msg)
+                        (:ok expired-ms)
+                          Result :ok $ TaskState :expired expired-ms
+                      _ $ Result :err $ str "|unknown TaskState tag '" tag |'
           :schema $ quote $ Fn JsonValue
             -> $ Result TaskState String
           :tests $ [] $ %{} 'TestEntry (:name |isomorphic-adt-json-roundtrip)
@@ -1348,12 +1305,10 @@
           :code $ quote $ defn parse-user-role (raw)
             let
                 s $ ascii-lower $ .trim raw "| "
-              cond
-                  = s |user
-                  Result :ok $ UserRole :user
-                (= s |admin)
-                  Result :ok $ UserRole :admin
-                true $ Result :err $ str "|invalid user role '" raw "|' (expected 'user' or 'admin')"
+              match s
+                |user $ Result :ok $ UserRole :user
+                |admin $ Result :ok $ UserRole :admin
+                _ $ Result :err $ str "|invalid user role '" raw "|' (expected 'user' or 'admin')"
           :schema $ quote $ Fn String
             -> $ Result UserRole String
         'role->roles-list $ %{} 'CodeEntry
