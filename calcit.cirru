@@ -2808,7 +2808,7 @@
                 button
                   {} (:class-name |btn)
                     :disabled $ :busy store
-                    :on-click $ fn (_e d!)
+                    :on-click $ the respo.schema/EventHandler $ fn (_e d!)
                       d! $ WebOp :load-admin-summary
                   <> "|Refresh Summary"
               match (:admin-summary store)
@@ -2873,29 +2873,29 @@
                   button
                     {} (:class-name login-btn-cls)
                       :disabled $ :busy store
-                      :on-click $ fn (_e d!)
+                      :on-click $ the respo.schema/EventHandler $ fn (_e d!)
                         d! $ WebOp :set-auth-mode $ AuthMode :login
                     <> |Login
                   button
                     {} (:class-name reg-btn-cls)
                       :disabled $ :busy store
-                      :on-click $ fn (_e d!)
+                      :on-click $ the respo.schema/EventHandler $ fn (_e d!)
                         d! $ WebOp :set-auth-mode $ AuthMode :register
                     <> |Register
                 div
                   {} $ :class-name |row-wrap
                   input $ {} (:class-name "|input input-grow") (:type |email) (:placeholder "|Email (e.g. alice@example.com)")
                     :value $ :email-draft store
-                    :on-input $ fn (e d!)
+                    :on-input $ the respo.schema/EventHandler $ fn (e d!)
                       d! $ WebOp :set-email $ read-event-value e
                   input $ {} (:class-name "|input input-grow") (:type |password) (:placeholder "|Password (min 8 characters)")
                     :value $ :password-draft store
-                    :on-input $ fn (e d!)
+                    :on-input $ the respo.schema/EventHandler $ fn (e d!)
                       d! $ WebOp :set-password $ read-event-value e
                   button
                     {} (:class-name "|btn btn-primary")
                       :disabled $ :busy store
-                      :on-click $ fn (_e d!)
+                      :on-click $ the respo.schema/EventHandler $ fn (_e d!)
                         d! $ WebOp :submit-auth
                     <> submit-label
           :schema $ quote $ Fn AppStore (-> Element) (:features :io :js-ffi)
@@ -2908,7 +2908,7 @@
                   span ({}) (<> err-msg)
                   button
                     {} (:class-name |btn)
-                      :on-click $ fn (_e d!)
+                      :on-click $ the respo.schema/EventHandler $ fn (_e d!)
                         d! $ WebOp :dismiss-banner
                     <> |Dismiss
               (:none)
@@ -2920,7 +2920,7 @@
                       span ({}) (<> ok-msg)
                       button
                         {} (:class-name |btn)
-                          :on-click $ fn (_e d!)
+                          :on-click $ the respo.schema/EventHandler $ fn (_e d!)
                             d! $ WebOp :dismiss-banner
                         <> |Dismiss
           :schema $ quote $ Fn AppStore
@@ -2961,7 +2961,7 @@
                       button
                         {} (:class-name "|btn btn-danger")
                           :disabled $ :busy store
-                          :on-click $ fn (_e d!)
+                          :on-click $ the respo.schema/EventHandler $ fn (_e d!)
                             d! $ WebOp :logout
                         <> |Logout
               div
@@ -2979,7 +2979,7 @@
                     button
                       {} (:class-name |btn)
                         :disabled $ :busy store
-                        :on-click $ fn (_e d!)
+                        :on-click $ the respo.schema/EventHandler $ fn (_e d!)
                           d! $ WebOp :refresh-health
                       <> "|Check Health"
                     , user-controls
@@ -3004,13 +3004,13 @@
                   (:pending)
                     Some $ button
                       {} (:class-name "|btn btn-primary") (:disabled busy?)
-                        :on-click $ fn (_e d!)
+                        :on-click $ the respo.schema/EventHandler $ fn (_e d!)
                           d! $ WebOp :start-task task-id
                       <> "|Start Task"
                   (:running _attempt _worker)
                     Some $ button
                       {} (:class-name "|btn btn-primary") (:disabled busy?)
-                        :on-click $ fn (_e d!)
+                        :on-click $ the respo.schema/EventHandler $ fn (_e d!)
                           d! $ WebOp :complete-task task-id
                       <> |Complete
                   (:done _ms) None
@@ -3063,18 +3063,18 @@
                   {} $ :class-name |row-wrap
                   input $ {} (:class-name "|input input-grow") (:type |text) (:placeholder "|New task title (1..200 chars)")
                     :value $ :task-title-draft store
-                    :on-input $ fn (e d!)
+                    :on-input $ the respo.schema/EventHandler $ fn (e d!)
                       d! $ WebOp :set-task-title $ read-event-value e
                   button
                     {} (:class-name overdue-cls)
                       :disabled $ :busy store
-                      :on-click $ fn (_e d!)
+                      :on-click $ the respo.schema/EventHandler $ fn (_e d!)
                         d! $ WebOp :toggle-overdue
                     <> overdue-label
                   button
                     {} (:class-name "|btn btn-primary")
                       :disabled $ :busy store
-                      :on-click $ fn (_e d!)
+                      :on-click $ the respo.schema/EventHandler $ fn (_e d!)
                         d! $ WebOp :create-task
                     <> "|Add Task"
                 if (.empty? tasks)
@@ -3089,17 +3089,17 @@
                   button
                     {} (:class-name |btn)
                       :disabled $ :busy store
-                      :on-click $ fn (_e d!)
+                      :on-click $ the respo.schema/EventHandler $ fn (_e d!)
                         d! $ WebOp :refresh-tasks
                     <> |Refresh
                   button
                     {} (:class-name |btn) (:disabled first-disabled?)
-                      :on-click $ fn (_e d!)
+                      :on-click $ the respo.schema/EventHandler $ fn (_e d!)
                         d! $ WebOp :first-page
                     <> "|First Page"
                   button
                     {} (:class-name |btn) (:disabled next-disabled?)
-                      :on-click $ fn (_e d!)
+                      :on-click $ the respo.schema/EventHandler $ fn (_e d!)
                         d! $ WebOp :next-page
                     <> "|Next Page ->"
           :schema $ quote $ Fn AppStore (-> Element) (:features :io :js-ffi)
